@@ -1,5 +1,5 @@
-Package: future.databricks
-Title: A Future API for Parallel Processing on Databricks Clusters
+Package: future.dbricks
+Title: A Future API Backend for Databricks Clusters
 Version: 0.0.0.9000
 Authors@R: person("Sergio", "Oller", email = "sergioller@gmail.com", role = c("aut", "cre"))
 Description: Implements the Future API (see the 'future' package) on top of the
@@ -7,8 +7,8 @@ Description: Implements the Future API (see the 'future' package) on top of the
     in an R execution context of an interactive Databricks cluster. The future
     and its result are exchanged through a Unity Catalog Volume.
 License: Apache License (>= 2)
-URL: https://github.com/zeehio/future.databricks
-BugReports: https://github.com/zeehio/future.databricks/issues
+URL: https://github.com/zeehio/future.dbricks
+BugReports: https://github.com/zeehio/future.dbricks/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.1.0), future (>= 1.58.0)

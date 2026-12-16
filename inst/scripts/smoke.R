@@ -1,7 +1,7 @@
 # Manual smoke test. Needs DATABRICKS_HOST/TOKEN, a dedicated interactive cluster
 # with R and 'future' installed, and a writable UC Volume directory.
 library(future)
-plan(future.databricks::databricks_cluster,
+plan(future.dbricks::dbricks_cluster,
   cluster_id = Sys.getenv("DBX_CLUSTER_ID"),
   volume_dir = Sys.getenv("DBX_VOLUME_DIR"), # e.g. /Volumes/cat/schema/vol/futures
   workers = 4

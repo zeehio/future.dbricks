@@ -10,7 +10,7 @@ db_install_packages(
   packages,
   repos = NULL,
   dependencies = NA,
-  timeout = getOption("future.databricks.install.timeout", 1800),
+  timeout = getOption("future.dbricks.install.timeout", 1800),
   ...
 )
 }
@@ -59,5 +59,5 @@ db_install_packages(
 }
 }
 \seealso{
-\code{\link[=db_check_env]{db_check_env()}}, \code{\link[=databricks_cluster]{databricks_cluster()}}
+\code{\link[=db_check_env]{db_check_env()}}, \code{\link[=dbricks_cluster]{dbricks_cluster()}}
 }

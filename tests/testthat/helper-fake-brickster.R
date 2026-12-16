@@ -267,7 +267,7 @@ fake_databricks_plan <- function(
   )
   withr::defer(future::plan(future::sequential), envir = env)
   future::plan(
-    future.databricks::databricks_cluster,
+    future.dbricks::dbricks_cluster,
     cluster_id = "cluster-test",
     volume_dir = volume_dir,
     workers = workers

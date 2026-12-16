@@ -13,8 +13,8 @@ or_else <- function(x, y) {
 retry_api <- function(
   fn,
   ...,
-  max_tries = getOption("future.databricks.retries", 3L),
-  delay = getOption("future.databricks.retry.delay", 0.5)
+  max_tries = getOption("future.dbricks.retries", 3L),
+  delay = getOption("future.dbricks.retry.delay", 0.5)
 ) {
   max_tries <- as.integer(max_tries)
   if (is.na(max_tries) || max_tries < 1L) {
@@ -94,7 +94,7 @@ cluster_runtime_label <- function(cluster_id) {
   if (!is.null(state) && !identical(toupper(state), "RUNNING")) {
     stop(
       sprintf(
-        "Databricks cluster '%s' is not running (state: %s). Start it before using future.databricks.",
+        "Databricks cluster '%s' is not running (state: %s). Start it before using future.dbricks.",
         cluster_id, state
       ),
       call. = FALSE
@@ -262,7 +262,7 @@ run_cluster_command <- function(
   command,
   context_id = NULL,
   language = "r",
-  timeout = getOption("future.databricks.command.timeout", 300),
+  timeout = getOption("future.dbricks.command.timeout", 300),
   poll_interval = 0.2
 ) {
   own_context <- is.null(context_id)
@@ -542,7 +542,7 @@ compare_env_versions <- function(
       future_missing = future_missing,
       packages = packages_df
     ),
-    class = "future_databricks_env_check"
+    class = "future_dbricks_env_check"
   )
 }
 
@@ -566,9 +566,9 @@ compare_env_versions <- function(
 #'   the \pkg{future} package is missing or differs between local and cluster.
 #'   Defaults to `"error"`.
 #'
-#' @returns An object of class `future_databricks_env_check` with the resolved
+#' @returns An object of class `future_dbricks_env_check` with the resolved
 #'   library path and version comparisons. It has a `print()` method.
-#' @seealso [databricks_cluster()], [db_install_packages()]
+#' @seealso [dbricks_cluster()], [db_install_packages()]
 #' @examples
 #' \dontrun{
 #' db_check_env(
@@ -603,7 +603,7 @@ db_check_env <- function(
 }
 
 #' @export
-print.future_databricks_env_check <- function(x, ...) {
+print.future_dbricks_env_check <- function(x, ...) {
   cat("Databricks runtime:", x$dbr, "\n")
   cat(
     "Library path:",
@@ -805,10 +805,10 @@ parse_install_output <- function(output) {
 #' @param timeout Numeric scalar. Maximum time in seconds to wait for the
 #'   installation command. Defaults to 1800 seconds.
 #' @param ... Additional arguments passed to [utils::install.packages()] on the
-#'   cluster. They must be simple R strings that can be embedded in the command.
+#'   cluster. They must be simple R values that can be embedded in the command.
 #'
 #' @returns A data frame with the installed package names and versions.
-#' @seealso [db_check_env()], [databricks_cluster()]
+#' @seealso [db_check_env()], [dbricks_cluster()]
 #' @examples
 #' \dontrun{
 #' db_install_packages(
@@ -824,7 +824,7 @@ db_install_packages <- function(
   packages,
   repos = NULL,
   dependencies = NA,
-  timeout = getOption("future.databricks.install.timeout", 1800),
+  timeout = getOption("future.dbricks.install.timeout", 1800),
   ...
 ) {
   if (

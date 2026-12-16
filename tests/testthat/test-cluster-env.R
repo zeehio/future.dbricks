@@ -1,19 +1,19 @@
 test_that("DBR labels and versioned library suffixes are parsed", {
   expect_equal(
-    future.databricks:::parse_dbr_version("17.3.x-scala2.12"),
+    future.dbricks:::parse_dbr_version("17.3.x-scala2.12"),
     "DBR17.3"
   )
   expect_equal(
-    future.databricks:::parse_dbr_version("18.x-scala2.13"),
+    future.dbricks:::parse_dbr_version("18.x-scala2.13"),
     "DBR18.x"
   )
   expect_error(
-    future.databricks:::parse_dbr_version(""),
+    future.dbricks:::parse_dbr_version(""),
     "Could not determine"
   )
-  expect_equal(future.databricks:::r_major_minor("4.6.0"), "4.6")
+  expect_equal(future.dbricks:::r_major_minor("4.6.0"), "4.6")
   expect_equal(
-    future.databricks:::lib_dir_with_suffix(
+    future.dbricks:::lib_dir_with_suffix(
       "/Volumes/main/default/r-libs",
       "DBR17.3",
       "4.6.0"
@@ -21,7 +21,7 @@ test_that("DBR labels and versioned library suffixes are parsed", {
     "/Volumes/main/default/r-libs-DBR17.3-R4.6"
   )
   expect_equal(
-    future.databricks:::lib_dir_with_suffix(
+    future.dbricks:::lib_dir_with_suffix(
       "/Volumes/main/default/r-libs-DBR17.3-R4.6",
       "DBR17.3",
       "4.6.0"
@@ -29,7 +29,7 @@ test_that("DBR labels and versioned library suffixes are parsed", {
     "/Volumes/main/default/r-libs-DBR17.3-R4.6"
   )
   expect_error(
-    future.databricks:::lib_dir_with_suffix(
+    future.dbricks:::lib_dir_with_suffix(
       "/Volumes/main/default/r-libs-DBR17.3-R4.5",
       "DBR17.3",
       "4.6.0"
@@ -39,7 +39,7 @@ test_that("DBR labels and versioned library suffixes are parsed", {
 })
 
 test_that("environment query parsing keeps the first library version", {
-  parsed <- future.databricks:::parse_env_query(paste(
+  parsed <- future.dbricks:::parse_env_query(paste(
     "R_VERSION\t4.5.1",
     "FUTURE_VERSION\t1.83.0",
     "PKG\tfuture\t1.83.0",
@@ -57,7 +57,7 @@ test_that("db_check_env reports versions and packages from the cluster", {
   expected_lib <- paste0(
     lib_base,
     "-DBR17.3-R",
-    future.databricks:::r_major_minor(getRversion())
+    future.dbricks:::r_major_minor(getRversion())
   )
 
   check <- db_check_env(
@@ -66,7 +66,7 @@ test_that("db_check_env reports versions and packages from the cluster", {
     packages = c("future", "stats")
   )
 
-  expect_s3_class(check, "future_databricks_env_check")
+  expect_s3_class(check, "future_dbricks_env_check")
   expect_equal(check$dbr, "DBR17.3")
   expect_equal(check$lib_dir, expected_lib)
   expect_true(check$r_match)
@@ -113,7 +113,7 @@ test_that("db_install_packages installs into a staging library and copies", {
       calls <<- c(calls, command)
       responses[[min(i, length(responses))]]
     },
-    .package = "future.databricks"
+    .package = "future.dbricks"
   )
 
   installed <- db_install_packages(
@@ -131,7 +131,7 @@ test_that("db_install_packages installs into a staging library and copies", {
     install_cmd,
     paste0(
       "/Volumes/test/vol/futures/r-libs-DBR17.3-R",
-      future.databricks:::r_major_minor(getRversion())
+      future.dbricks:::r_major_minor(getRversion())
     ),
     fixed = TRUE
   )
@@ -143,13 +143,13 @@ test_that("db_install_packages installs into a staging library and copies", {
 
 test_that("retry_api retries transient errors and gives up eventually", {
   old_options <- options(
-    future.databricks.retries = 3L,
-    future.databricks.retry.delay = 0
+    future.dbricks.retries = 3L,
+    future.dbricks.retry.delay = 0
   )
   on.exit(options(old_options), add = TRUE)
 
   attempts <- 0L
-  value <- future.databricks:::retry_api(function() {
+  value <- future.dbricks:::retry_api(function() {
     attempts <<- attempts + 1L
     if (attempts < 3L) {
       stop("transient")
@@ -161,7 +161,7 @@ test_that("retry_api retries transient errors and gives up eventually", {
 
   attempts <- 0L
   expect_error(
-    future.databricks:::retry_api(function() {
+    future.dbricks:::retry_api(function() {
       attempts <<- attempts + 1L
       stop("permanent")
     }),
@@ -185,7 +185,7 @@ test_that("db_install_packages backs up packages and writes a manifest", {
       calls <<- c(calls, command)
       responses[[min(i, length(responses))]]
     },
-    .package = "future.databricks"
+    .package = "future.dbricks"
   )
 
   db_install_packages(

@@ -1,8 +1,10 @@
-# future.databricks
+# future.dbricks
 
-[![R-CMD-check](https://github.com/zeehio/future.databricks/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/zeehio/future.databricks/actions/workflows/R-CMD-check.yaml)
+*Unofficial community project; not affiliated with or endorsed by Databricks, Inc.*
 
-`{future.databricks}` implements the [Future API](https://future.futureverse.org/)
+[![R-CMD-check](https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml)
+
+`{future.dbricks}` implements the [Future API](https://future.futureverse.org/)
 on top of the Databricks Command Execution API, using
 [`{brickster}`](https://databrickslabs.github.io/brickster/).
 
@@ -33,7 +35,7 @@ is not involved.
 ```r
 # The repository is currently private; use remotes or devtools with a
 # configured GitHub token.
-remotes::install_github("zeehio/future.databricks")
+remotes::install_github("zeehio/future.dbricks")
 ```
 
 ## Package library on the volume
@@ -79,7 +81,7 @@ library(future)
 lib_dir <- "/Volumes/main/default/futures/r-libs"
 
 plan(
-  future.databricks::databricks_cluster,
+  future.dbricks::dbricks_cluster,
   cluster_id = "0123-456789-abcdef",
   volume_dir = "/Volumes/main/default/futures",
   lib_dir = lib_dir,
@@ -105,7 +107,7 @@ With `{furrr}`:
 library(furrr)
 
 plan(
-  future.databricks::databricks_cluster,
+  future.dbricks::dbricks_cluster,
   cluster_id = "0123-456789-abcdef",
   volume_dir = "/Volumes/main/default/futures",
   lib_dir = "/Volumes/main/default/futures/r-libs",

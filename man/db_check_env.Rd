@@ -32,7 +32,7 @@ the \pkg{future} package is missing or differs between local and cluster.
 Defaults to \code{"error"}.}
 }
 \value{
-An object of class \code{future_databricks_env_check} with the resolved
+An object of class \code{future_dbricks_env_check} with the resolved
 library path and version comparisons. It has a \code{print()} method.
 }
 \description{
@@ -50,5 +50,5 @@ db_check_env(
 }
 }
 \seealso{
-\code{\link[=databricks_cluster]{databricks_cluster()}}, \code{\link[=db_install_packages]{db_install_packages()}}
+\code{\link[=dbricks_cluster]{dbricks_cluster()}}, \code{\link[=db_install_packages]{db_install_packages()}}
 }
