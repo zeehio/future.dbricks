@@ -140,3 +140,63 @@ test_that("db_install_packages installs into a staging library and copies", {
   expect_match(install_cmd, "file.copy", fixed = TRUE)
   expect_match(install_cmd, "staging", fixed = TRUE)
 })
+
+test_that("retry_api retries transient errors and gives up eventually", {
+  old_options <- options(
+    future.databricks.retries = 3L,
+    future.databricks.retry.delay = 0
+  )
+  on.exit(options(old_options), add = TRUE)
+
+  attempts <- 0L
+  value <- future.databricks:::retry_api(function() {
+    attempts <<- attempts + 1L
+    if (attempts < 3L) {
+      stop("transient")
+    }
+    "ok"
+  })
+  expect_equal(value, "ok")
+  expect_equal(attempts, 3L)
+
+  attempts <- 0L
+  expect_error(
+    future.databricks:::retry_api(function() {
+      attempts <<- attempts + 1L
+      stop("permanent")
+    }),
+    "permanent"
+  )
+  expect_equal(attempts, 3L)
+})
+
+test_that("db_install_packages backs up packages and writes a manifest", {
+  local_fake_brickster()
+  calls <- character()
+  responses <- c(
+    "R_VERSION\t4.6.0\nFUTURE_VERSION\t1.83.0\n",
+    "R_VERSION\t4.6.0\nFUTURE_VERSION\t1.83.0\n",
+    "INSTALLED\tfoo\t1.0.0\n"
+  )
+  i <- 0L
+  testthat::local_mocked_bindings(
+    run_cluster_command = function(cluster_id, command, ...) {
+      i <<- i + 1L
+      calls <<- c(calls, command)
+      responses[[min(i, length(responses))]]
+    },
+    .package = "future.databricks"
+  )
+
+  db_install_packages(
+    cluster_id = "cluster-test",
+    lib_dir = "/Volumes/test/vol/futures/r-libs",
+    packages = "foo",
+    repos = "https://example.invalid/cran"
+  )
+
+  install_cmd <- calls[[3L]]
+  expect_match(install_cmd, "backup", fixed = TRUE)
+  expect_match(install_cmd, ".future-databricks-manifest.rds", fixed = TRUE)
+  expect_match(install_cmd, "manifest$packages", fixed = TRUE)
+})

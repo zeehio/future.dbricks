@@ -116,3 +116,71 @@ test_that("volume paths with spaces are passed safely to the cluster", {
     0L
   )
 })
+
+test_that("cancel(interrupt = FALSE) also releases the remote worker", {
+  state <- fake_databricks_plan(workers = 1L, polls = 1L)
+  f0 <- future(1 + 1)
+  expect_equal(future::value(f0), 2)
+  state$polls <- 100L
+
+  f <- future(1 + 1)
+  f <- future::cancel(f, interrupt = FALSE)
+
+  expect_identical(f[["state"]], "canceled")
+  expect_equal(future::nbrOfFreeWorkers(future::plan("backend")), 1L)
+  expect_length(state$contexts, 0L)
+  expect_error(future::value(f), class = "FutureCanceledError")
+  expect_length(
+    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    0L
+  )
+})
+
+test_that("timing out a future cleans up its command and context", {
+  state <- fake_databricks_plan(workers = 1L, polls = 1L, wait_timeout = 0.2)
+  f0 <- future(1 + 1)
+  expect_equal(future::value(f0), 2)
+  state$polls <- 1000L
+
+  f <- future(1 + 1)
+  expect_error(future::value(f), "Timed out")
+  expect_length(state$contexts, 0L)
+  expect_equal(future::nbrOfFreeWorkers(future::plan("backend")), 1L)
+  expect_length(
+    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    0L
+  )
+})
+
+test_that("dead execution contexts are replaced when reused", {
+  state <- fake_databricks_plan(workers = 1L, polls = 1L)
+  f0 <- future(1 + 1)
+  expect_equal(future::value(f0), 2)
+  expect_equal(state$contexts_created, 2L)
+  expect_length(state$contexts, 1L)
+
+  state$contexts <- character()
+
+  f1 <- future(2 + 2)
+  expect_equal(future::value(f1), 4)
+  expect_equal(state$contexts_created, 3L)
+  expect_length(state$contexts, 1L)
+})
+
+test_that("backend checks that volume_dir exists", {
+  state <- fake_databricks_plan()
+  unlink(state$vol_root, recursive = TRUE)
+  expect_error(
+    future::value(future(1 + 1)),
+    "does not exist"
+  )
+})
+
+test_that("backend refuses to run when cluster is not running", {
+  state <- fake_databricks_plan()
+  state$cluster_state <- "TERMINATED"
+  expect_error(
+    future::value(future(1 + 1)),
+    "not running"
+  )
+})

@@ -20,6 +20,7 @@ new_fake_brickster <- function(
   state$cancelled <- character()
   state$inject_command_error <- FALSE
   state$spark_version <- spark_version
+  state$cluster_state <- "RUNNING"
   state
 }
 
@@ -37,7 +38,11 @@ fake_map_path <- function(state, path) {
 fake_brickster_mocks <- function(state) {
   list(
     db_cluster_get = function(cluster_id, ...) {
-      list(cluster_id = cluster_id, spark_version = state$spark_version)
+      list(
+        cluster_id = cluster_id,
+        spark_version = state$spark_version,
+        state = state$cluster_state
+      )
     },
     db_context_create = function(cluster_id, language = "r", ...) {
       state$contexts_created <- state$contexts_created + 1L
@@ -52,6 +57,12 @@ fake_brickster_mocks <- function(state) {
       state$contexts <- setdiff(state$contexts, context_id)
       state$contexts_destroyed <- state$contexts_destroyed + 1L
       list()
+    },
+    db_context_status = function(cluster_id, context_id, ...) {
+      if (!context_id %in% state$contexts) {
+        stop("Unknown execution context: ", context_id)
+      }
+      list(id = context_id, status = "Running")
     },
     db_context_command_run = function(cluster_id,
                                       context_id,
@@ -157,6 +168,9 @@ fake_brickster_mocks <- function(state) {
       state$cancelled <- c(state$cancelled, command_id)
       list()
     },
+    db_volume_dir_exists = function(path, ...) {
+      dir.exists(fake_map_path(state, path))
+    },
     db_volume_dir_create = function(path, ...) {
       dir.create(
         fake_map_path(state, path),
@@ -212,6 +226,7 @@ local_fake_brickster <- function(
   status_transform = identity,
   volume_dir = "/Volumes/test/vol/futures",
   spark_version = "17.3.x-scala2.12",
+  wait_timeout = 5,
   env = parent.frame()
 ) {
   state <- new_fake_brickster(
@@ -227,7 +242,7 @@ local_fake_brickster <- function(
   )
   old_options <- options(
     future.wait.interval = 0.01,
-    future.wait.timeout = 5
+    future.wait.timeout = wait_timeout
   )
   withr::defer(options(old_options), envir = env)
   state
@@ -239,6 +254,7 @@ fake_databricks_plan <- function(
   status_transform = identity,
   volume_dir = "/Volumes/test/vol/futures",
   spark_version = "17.3.x-scala2.12",
+  wait_timeout = 5,
   env = parent.frame()
 ) {
   state <- local_fake_brickster(
@@ -246,6 +262,7 @@ fake_databricks_plan <- function(
     status_transform = status_transform,
     volume_dir = volume_dir,
     spark_version = spark_version,
+    wait_timeout = wait_timeout,
     env = env
   )
   withr::defer(future::plan(future::sequential), envir = env)
