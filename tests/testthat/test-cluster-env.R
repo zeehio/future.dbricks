@@ -1,0 +1,142 @@
+test_that("DBR labels and versioned library suffixes are parsed", {
+  expect_equal(
+    future.databricks:::parse_dbr_version("17.3.x-scala2.12"),
+    "DBR17.3"
+  )
+  expect_equal(
+    future.databricks:::parse_dbr_version("18.x-scala2.13"),
+    "DBR18.x"
+  )
+  expect_error(
+    future.databricks:::parse_dbr_version(""),
+    "Could not determine"
+  )
+  expect_equal(future.databricks:::r_major_minor("4.6.0"), "4.6")
+  expect_equal(
+    future.databricks:::lib_dir_with_suffix(
+      "/Volumes/main/default/r-libs",
+      "DBR17.3",
+      "4.6.0"
+    ),
+    "/Volumes/main/default/r-libs-DBR17.3-R4.6"
+  )
+  expect_equal(
+    future.databricks:::lib_dir_with_suffix(
+      "/Volumes/main/default/r-libs-DBR17.3-R4.6",
+      "DBR17.3",
+      "4.6.0"
+    ),
+    "/Volumes/main/default/r-libs-DBR17.3-R4.6"
+  )
+  expect_error(
+    future.databricks:::lib_dir_with_suffix(
+      "/Volumes/main/default/r-libs-DBR17.3-R4.5",
+      "DBR17.3",
+      "4.6.0"
+    ),
+    "Incompatible"
+  )
+})
+
+test_that("environment query parsing keeps the first library version", {
+  parsed <- future.databricks:::parse_env_query(paste(
+    "R_VERSION\t4.5.1",
+    "FUTURE_VERSION\t1.83.0",
+    "PKG\tfuture\t1.83.0",
+    "PKG\tfuture\t1.68.0",
+    sep = "\n"
+  ))
+  expect_equal(parsed$r_version, "4.5.1")
+  expect_equal(parsed$future_version, "1.83.0")
+  expect_equal(parsed$packages[["future"]], "1.83.0")
+})
+
+test_that("db_check_env reports versions and packages from the cluster", {
+  state <- local_fake_brickster()
+  lib_base <- "/Volumes/test/vol/futures/r-libs"
+  expected_lib <- paste0(
+    lib_base,
+    "-DBR17.3-R",
+    future.databricks:::r_major_minor(getRversion())
+  )
+
+  check <- db_check_env(
+    cluster_id = "cluster-test",
+    lib_dir = lib_base,
+    packages = c("future", "stats")
+  )
+
+  expect_s3_class(check, "future_databricks_env_check")
+  expect_equal(check$dbr, "DBR17.3")
+  expect_equal(check$lib_dir, expected_lib)
+  expect_true(check$r_match)
+  expect_true(check$future_match)
+  expect_true(all(check$packages$available))
+  expect_true(all(check$packages$same_version))
+  expect_output(print(check), "Databricks runtime: DBR17.3")
+  expect_equal(state$contexts_created, 1L)
+  expect_length(state$contexts, 0L)
+})
+
+test_that("db_check_env rejects a library suffix from another runtime", {
+  state <- local_fake_brickster()
+  expect_error(
+    db_check_env(
+      cluster_id = "cluster-test",
+      lib_dir = "/Volumes/test/vol/futures/r-libs-DBR99.9-R4.5"
+    ),
+    "Incompatible"
+  )
+  expect_length(state$contexts, 0L)
+})
+
+test_that("launching a future with a missing package fails early", {
+  state <- fake_databricks_plan()
+  expect_error(
+    future::value(future(notapkg::foo())),
+    "Missing R package"
+  )
+})
+
+test_that("db_install_packages installs into a staging library and copies", {
+  local_fake_brickster()
+  calls <- character()
+  responses <- c(
+    "R_VERSION\t4.6.0\nFUTURE_VERSION\t1.83.0\n",
+    "R_VERSION\t4.6.0\nFUTURE_VERSION\t1.83.0\n",
+    "INSTALLED\tfoo\t1.0.0\n"
+  )
+  i <- 0L
+  testthat::local_mocked_bindings(
+    run_cluster_command = function(cluster_id, command, ...) {
+      i <<- i + 1L
+      calls <<- c(calls, command)
+      responses[[min(i, length(responses))]]
+    },
+    .package = "future.databricks"
+  )
+
+  installed <- db_install_packages(
+    cluster_id = "cluster-test",
+    lib_dir = "/Volumes/test/vol/futures/r-libs",
+    packages = "foo",
+    repos = "https://example.invalid/cran"
+  )
+
+  expect_equal(installed$package, "foo")
+  expect_equal(installed$version, "1.0.0")
+  expect_length(calls, 3L)
+  install_cmd <- calls[[3L]]
+  expect_match(
+    install_cmd,
+    paste0(
+      "/Volumes/test/vol/futures/r-libs-DBR17.3-R",
+      future.databricks:::r_major_minor(getRversion())
+    ),
+    fixed = TRUE
+  )
+  expect_match(install_cmd, "tempfile(\"future-databricks-lib-\")", fixed = TRUE)
+  expect_match(install_cmd, "install.packages", fixed = TRUE)
+  expect_match(install_cmd, "file.copy", fixed = TRUE)
+  expect_match(install_cmd, "staging", fixed = TRUE)
+})

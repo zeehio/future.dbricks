@@ -7,7 +7,7 @@ test_that("a future is evaluated on the fake Databricks cluster", {
   expect_false(future::resolved(f))
   expect_identical(future::value(f), 42)
   expect_true(future::resolved(f))
-  expect_equal(state$contexts_created, 1L)
+  expect_equal(state$contexts_created, 2L)
   expect_length(state$contexts, 1L)
   expect_equal(future::nbrOfFreeWorkers(future::plan("backend")), 2L)
   expect_length(
@@ -44,7 +44,7 @@ test_that("futures respect the worker limit and reuse contexts", {
 
   expect_equal(values, c(2, 4, 6, 8))
   expect_equal(state$max_active, 2L)
-  expect_lte(state$contexts_created, 2L)
+  expect_equal(state$contexts_created, 3L)
   expect_equal(future::nbrOfFreeWorkers(future::plan("backend")), 2L)
 
   future::plan(future::sequential)
@@ -73,7 +73,12 @@ test_that("terminal command statuses are handled case-insensitively", {
 })
 
 test_that("cancelling a future releases its worker and context", {
-  state <- fake_databricks_plan(workers = 1L, polls = 100L)
+  state <- fake_databricks_plan(workers = 1L, polls = 1L)
+
+  # Warm up the cached cluster environment before using slow commands
+  f0 <- future(1 + 1)
+  expect_equal(future::value(f0), 2)
+  state$polls <- 100L
 
   f <- future(1 + 1)
   backend <- future::plan("backend")
@@ -85,7 +90,7 @@ test_that("cancelling a future releases its worker and context", {
   expect_identical(f[["state"]], "canceled")
   expect_equal(future::nbrOfFreeWorkers(backend), 1L)
   expect_length(state$contexts, 0L)
-  expect_equal(state$contexts_destroyed, 1L)
+  expect_equal(state$contexts_destroyed, 2L)
   expect_error(future::value(f), class = "FutureCanceledError")
   expect_length(
     list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
@@ -95,7 +100,7 @@ test_that("cancelling a future releases its worker and context", {
   state$polls <- 1L
   f2 <- future(2 + 2)
   expect_equal(future::value(f2), 4)
-  expect_equal(state$contexts_created, 2L)
+  expect_equal(state$contexts_created, 3L)
 })
 
 test_that("volume paths with spaces are passed safely to the cluster", {

@@ -1,7 +1,8 @@
 new_fake_brickster <- function(
   polls = 1L,
   volume_dir = "/Volumes/test/vol/futures",
-  status_transform = identity
+  status_transform = identity,
+  spark_version = "17.3.x-scala2.12"
 ) {
   state <- new.env(parent = emptyenv())
   state$volume_dir <- sub("/+$", "", volume_dir)
@@ -18,6 +19,7 @@ new_fake_brickster <- function(
   state$max_active <- 0L
   state$cancelled <- character()
   state$inject_command_error <- FALSE
+  state$spark_version <- spark_version
   state
 }
 
@@ -34,6 +36,9 @@ fake_map_path <- function(state, path) {
 
 fake_brickster_mocks <- function(state) {
   list(
+    db_cluster_get = function(cluster_id, ...) {
+      list(cluster_id = cluster_id, spark_version = state$spark_version)
+    },
     db_context_create = function(cluster_id, language = "r", ...) {
       state$contexts_created <- state$contexts_created + 1L
       id <- paste0("ctx-", state$contexts_created)
@@ -106,10 +111,15 @@ fake_brickster_mocks <- function(state) {
           )
           result <- tryCatch(
             {
-              eval(parse(text = local_cmd), envir = new.env(parent = globalenv()))
+              output <- utils::capture.output(
+                eval(parse(text = local_cmd), envir = new.env(parent = globalenv()))
+              )
               list(
                 status = "Finished",
-                results = list(resultType = "text", data = "")
+                results = list(
+                  resultType = "text",
+                  data = paste(output, collapse = "\n")
+                )
               )
             },
             error = function(e) {
@@ -197,17 +207,18 @@ fake_brickster_mocks <- function(state) {
   )
 }
 
-fake_databricks_plan <- function(
-  workers = 2L,
+local_fake_brickster <- function(
   polls = 1L,
   status_transform = identity,
   volume_dir = "/Volumes/test/vol/futures",
+  spark_version = "17.3.x-scala2.12",
   env = parent.frame()
 ) {
   state <- new_fake_brickster(
     polls = polls,
     volume_dir = volume_dir,
-    status_transform = status_transform
+    status_transform = status_transform,
+    spark_version = spark_version
   )
   mocks <- fake_brickster_mocks(state)
   do.call(
@@ -219,6 +230,24 @@ fake_databricks_plan <- function(
     future.wait.timeout = 5
   )
   withr::defer(options(old_options), envir = env)
+  state
+}
+
+fake_databricks_plan <- function(
+  workers = 2L,
+  polls = 1L,
+  status_transform = identity,
+  volume_dir = "/Volumes/test/vol/futures",
+  spark_version = "17.3.x-scala2.12",
+  env = parent.frame()
+) {
+  state <- local_fake_brickster(
+    polls = polls,
+    status_transform = status_transform,
+    volume_dir = volume_dir,
+    spark_version = spark_version,
+    env = env
+  )
   withr::defer(future::plan(future::sequential), envir = env)
   future::plan(
     future.databricks::databricks_cluster,
