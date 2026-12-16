@@ -1,4 +1,4 @@
-url: ~
+url: https://zeehio.github.io/future.dbricks/
 
 template:
   bootstrap: 5
@@ -7,5 +7,17 @@ reference:
   - title: Backend
     desc: Future API backend that evaluates futures on a Databricks cluster.
     contents:
-      - databricks_cluster
-      - DatabricksFutureBackend
+      - dbricks_cluster
+      - DbricksFutureBackend
+      - db_close
+  - title: Cluster environment and packages
+    desc: Check cluster versions and install packages into the volume library.
+    contents:
+      - db_check_env
+      - db_install_packages
+
+articles:
+  - title: Articles
+    contents:
+      - future.dbricks
+      - shiny

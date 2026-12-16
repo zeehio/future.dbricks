@@ -16,7 +16,13 @@ Imports: brickster, utils
 Suggests: 
     furrr,
     future.apply,
+    knitr,
+    promises,
+    rmarkdown,
+    shiny,
     testthat (>= 3.0.0),
     withr
+VignetteBuilder: knitr
+Config/Needs/website: rmarkdown
 Config/roxygen2/version: 8.1.2
 Config/testthat/edition: 3
