@@ -7,8 +7,11 @@ test_that("immediate condition handler writes a self-contained RDS file", {
     list(message = "progress 42\n", call = NULL),
     class = c("immediateCondition", "message", "condition")
   )
+  set.seed(123)
+  seed_before <- .Random.seed
 
   expect_false(handler(cond))
+  expect_identical(.Random.seed, seed_before)
 
   files <- list.files(inbox, pattern = "^fut-test-.*\\.rds$")
   expect_length(files, 1L)

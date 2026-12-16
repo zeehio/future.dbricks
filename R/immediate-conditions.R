@@ -1,5 +1,6 @@
 make_immediate_handler <- function(inbox_dir, future_id) {
   handler <- function(cond) {
+    counter <<- counter + 1L
     dir.create(inbox_dir, recursive = TRUE, showWarnings = FALSE)
     obj <- list(
       time = Sys.time(),
@@ -9,10 +10,11 @@ make_immediate_handler <- function(inbox_dir, future_id) {
     target <- file.path(
       inbox_dir,
       sprintf(
-        "%s-%s-%s.rds",
+        "%s-%s-%d-%d.rds",
         future_id,
         format(Sys.time(), "%Y%m%d%H%M%OS6"),
-        paste(sample(c(letters, 0:9), 8L, replace = TRUE), collapse = "")
+        Sys.getpid(),
+        counter
       )
     )
     tmp <- tempfile(
@@ -29,7 +31,7 @@ make_immediate_handler <- function(inbox_dir, future_id) {
     FALSE
   }
   environment(handler) <- list2env(
-    list(inbox_dir = inbox_dir, future_id = future_id),
+    list(inbox_dir = inbox_dir, future_id = future_id, counter = 0L),
     parent = baseenv()
   )
   handler
