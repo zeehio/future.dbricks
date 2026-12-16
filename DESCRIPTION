@@ -6,7 +6,7 @@ Description: Implements the Future API (see the 'future' package) on top of the
     Databricks Command Execution API, using 'brickster'. Each future is evaluated
     in an R execution context of an interactive Databricks cluster. The future
     and its result are exchanged through a Unity Catalog Volume.
-License: Apache License (>= 2)
+License: MIT + file LICENSE
 URL: https://github.com/zeehio/future.dbricks
 BugReports: https://github.com/zeehio/future.dbricks/issues
 Encoding: UTF-8
