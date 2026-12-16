@@ -4,11 +4,14 @@ S3method(interruptFuture,DatabricksFutureBackend)
 S3method(launchFuture,DatabricksFutureBackend)
 S3method(nbrOfFreeWorkers,DatabricksFutureBackend)
 S3method(nbrOfWorkers,DatabricksFutureBackend)
+S3method(print,future_databricks_env_check)
 S3method(resolved,DatabricksFuture)
 S3method(result,DatabricksFuture)
 S3method(stopWorkers,DatabricksFutureBackend)
 export(DatabricksFutureBackend)
 export(databricks_cluster)
+export(db_check_env)
+export(db_install_packages)
 importFrom(future,
   FutureBackend,
   FutureError,
