@@ -1,0 +1,13 @@
+Package: future.databricks
+Title: A Future API for Parallel Processing on Databricks Clusters
+Version: 0.0.0.9000
+Authors@R: person("Sergio", "Oller", email = "sergioller@gmail.com", role = c("aut", "cre"))
+Description: Implements the Future API (see the 'future' package) on top of the
+    Databricks Command Execution API, using 'brickster'. Each future is evaluated
+    in an R execution context of an interactive Databricks cluster. The future
+    and its result are exchanged through a Unity Catalog Volume.
+License: Apache License (>= 2)
+Encoding: UTF-8
+Depends: R (>= 4.1.0), future (>= 1.58.0)
+Imports: brickster, parallelly, utils
+Suggests: furrr, future.apply

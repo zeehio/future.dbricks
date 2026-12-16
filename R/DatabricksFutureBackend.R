@@ -1,0 +1,313 @@
+# future.databricks: Future API backend on the Databricks Command Execution API.
+#
+# Design
+#  * worker  = one R execution context on an interactive cluster (pooled/reused)
+#  * payload = getFutureData(future) saved as RDS in a UC Volume (input.rds)
+#  * cluster = future:::evalFuture(readRDS(input.rds)) -> output.rds (FutureResult)
+#  * client  = polls command status; downloads output.rds in result()
+#
+# Requirements on the cluster: R available (dedicated/single-user access mode),
+# /Volumes FUSE access, and the 'future' package (plus any packages the future uses).
+#
+# Modelled on future.callr (future >= 1.58). NOT YET TESTED against a workspace.
+# brickster argument names/return fields to verify are marked with VERIFY.
+
+# --- helpers --------------------------------------------------------------
+
+import_future <- function(name) utils::getFromNamespace(name, "future")
+
+registry <- function(...) import_future("FutureRegistry")(...)
+
+TERMINAL <- c("Finished", "Error", "Cancelled")
+
+# --- placeholder used by plan() --------------------------------------------
+
+#' Databricks cluster futures
+#'
+#' WARNING: must never be called; only for use with future::plan(), e.g.
+#' `plan(databricks_cluster, cluster_id = "...", volume_dir = "/Volumes/c/s/v/futures", workers = 4)`
+#'
+#' @param cluster_id Interactive cluster id.
+#' @param volume_dir UC Volume directory used to exchange futures and results.
+#' @param workers Max concurrent R execution contexts (driver-side parallelism).
+#' @param envir Environment from where globals are identified.
+#' @param ... Passed to `future::FutureBackend()`.
+#' @export
+databricks_cluster <- function(..., cluster_id, volume_dir, workers = 2L,
+                               envir = parent.frame()) {
+  stop("INTERNAL ERROR: databricks_cluster() must never be called directly")
+}
+class(databricks_cluster) <- c("databricks_cluster", "multiprocess", "future", "function")
+attr(databricks_cluster, "init") <- TRUE
+
+# --- backend ---------------------------------------------------------------
+
+#' @rdname databricks_cluster
+#' @export
+DatabricksFutureBackend <- function(cluster_id, volume_dir, workers = 2L, ...) {
+  stopifnot(is.character(cluster_id), length(cluster_id) == 1L,
+            is.character(volume_dir), length(volume_dir) == 1L)
+  if (is.function(workers)) workers <- workers()
+  workers <- as.integer(workers)
+  stopifnot(length(workers) == 1L, !is.na(workers), workers >= 1L)
+
+  core <- FutureBackend(
+    reg = "workers-databricks",
+    workers = workers,
+    cluster_id = cluster_id,
+    volume_dir = sub("/+$", "", volume_dir),
+    # Mutable pool of free execution contexts, shared by reference
+    ctx_pool = new.env(parent = emptyenv()),
+    future.wait.timeout = getOption("future.wait.timeout", 30 * 24 * 60 * 60),
+    future.wait.interval = getOption("future.wait.interval", 1),
+    future.wait.alpha = getOption("future.wait.alpha", 1.0),
+    ...
+  )
+  core[["ctx_pool"]][["free"]] <- character(0)
+  core[["ctx_pool"]][["all"]] <- character(0)
+  core[["futureClasses"]] <- c("DatabricksFuture", core[["futureClasses"]])
+  structure(core, class = c("DatabricksFutureBackend", "MultiprocessFutureBackend",
+                            "FutureBackend", class(core)))
+}
+attr(databricks_cluster, "factory") <- DatabricksFutureBackend
+
+# --- execution context pool -------------------------------------------------
+
+acquire_context <- function(backend) {
+  pool <- backend[["ctx_pool"]]
+  if (length(pool$free) > 0L) {
+    id <- pool$free[1L]
+    pool$free <- pool$free[-1L]
+    return(id)
+  }
+  id <- brickster::db_context_create(                      # VERIFY: args/return
+    cluster_id = backend[["cluster_id"]], language = "r"
+  )$id
+  pool$all <- c(pool$all, id)
+  id
+}
+
+release_context <- function(backend, id) {
+  pool <- backend[["ctx_pool"]]
+  pool$free <- c(pool$free, id)
+}
+
+# --- launch -----------------------------------------------------------------
+
+#' @export
+launchFuture.DatabricksFutureBackend <- function(backend, future, ...) {
+  if (future[["state"]] != "created") {
+    stop(FutureError("A future can only be launched once", future = future))
+  }
+  data <- import_future("getFutureData")(future, mc.cores = 1L)
+  future[["backend"]] <- backend
+
+  wait_for_worker(backend)
+
+  reg <- backend[["reg"]]
+  registry(reg, action = "add", future = future, earlySignal = FALSE)
+
+  tryCatch({
+    run_id <- paste0("fut-", format(Sys.time(), "%Y%m%d%H%M%S"), "-",
+                     paste(sample(c(letters, 0:9), 8, replace = TRUE), collapse = ""))
+    run_dir <- file.path(backend[["volume_dir"]], run_id)
+    in_path <- file.path(run_dir, "input.rds")
+    out_path <- file.path(run_dir, "output.rds")
+
+    brickster::db_volume_dir_create(run_dir)                # VERIFY
+    local_in <- tempfile(fileext = ".rds")
+    on.exit(unlink(local_in), add = TRUE)
+    saveRDS(data, local_in)
+    brickster::db_volume_write(in_path, local_in, overwrite = TRUE)
+
+    ctx <- acquire_context(backend)
+    cmd <- sprintf(
+      'local({ data <- readRDS("%s"); res <- future:::evalFuture(data); saveRDS(res, "%s"); invisible(NULL) })',
+      in_path, out_path
+    )
+    cmd_id <- brickster::db_context_command_run(            # VERIFY: return $id
+      cluster_id = backend[["cluster_id"]], context_id = ctx,
+      language = "r", command = cmd
+    )$id
+
+    future[["db"]] <- list(context_id = ctx, command_id = cmd_id,
+                           run_dir = run_dir, out_path = out_path,
+                           terminal = FALSE, status = "Running", cause = NULL)
+    future[["state"]] <- "running"
+  }, error = function(e) {
+    registry(reg, action = "remove", future = future)
+    stop(FutureError(sprintf("Failed to launch future on Databricks: %s",
+                             conditionMessage(e)), future = future))
+  })
+
+  invisible(future)
+}
+
+wait_for_worker <- function(backend) {
+  reg <- backend[["reg"]]
+  workers <- backend[["workers"]]
+  timeout <- backend[["future.wait.timeout"]]
+  delta <- backend[["future.wait.interval"]]
+  alpha <- backend[["future.wait.alpha"]]
+  t_end <- Sys.time() + timeout
+  i <- 1L
+  repeat {
+    futures <- registry(reg, action = "list", earlySignal = FALSE)
+    if (length(futures) < workers) return(invisible(TRUE))
+    # resolved() collects finished futures: releases context, drops registry entry
+    for (f in futures) resolved(f, .signalEarly = FALSE)
+    futures <- registry(reg, action = "list", earlySignal = FALSE)
+    if (length(futures) < workers) return(invisible(TRUE))
+    if (Sys.time() > t_end) {
+      stop(FutureError("Timed out waiting for a free Databricks worker"))
+    }
+    Sys.sleep(min(delta * alpha^(i - 1L), 5))
+    i <- i + 1L
+  }
+}
+
+# --- polling ----------------------------------------------------------------
+
+# Query command status once; on terminal status release context + deregister.
+refresh_status <- function(future) {
+  db <- future[["db"]]
+  if (is.null(db)) return(NA_character_)
+  if (isTRUE(db$terminal)) return(db$status)
+  backend <- future[["backend"]]
+  st <- brickster::db_context_command_status(               # VERIFY: arg order, fields
+    cluster_id = backend[["cluster_id"]],
+    context_id = db$context_id,
+    command_id = db$command_id
+  )
+  status <- st$status
+  if (status %in% TERMINAL) {
+    db$terminal <- TRUE
+    db$status <- status
+    # A command can end "Finished" yet carry an error result (e.g. missing 'future' pkg)
+    if (identical(st$results$resultType, "error")) {
+      db$status <- "Error"
+      db$cause <- st$results$cause
+    }
+    future[["db"]] <- db
+    release_context(backend, db$context_id)
+    reg <- backend[["reg"]]
+    if (registry(reg, action = "contains", future = future)) {
+      registry(reg, action = "remove", future = future)
+    }
+  }
+  status
+}
+
+# --- Future API -------------------------------------------------------------
+
+#' @export
+resolved.DatabricksFuture <- function(x, .signalEarly = TRUE, ...) {
+  resolved <- NextMethod()
+  if (isTRUE(resolved)) return(TRUE)
+  if (x[["state"]] == "running") {
+    resolved <- refresh_status(x) %in% TERMINAL
+  }
+  if (.signalEarly && resolved) import_future("signalEarly")(x, ...)
+  resolved
+}
+
+#' @export
+result.DatabricksFuture <- function(future, ...) {
+  res <- future[["result"]]
+  if (!is.null(res)) {
+    if (inherits(res, "FutureError")) stop(res)
+    return(res)
+  }
+  if (future[["state"]] == "created") future <- run(future)
+
+  backend <- future[["backend"]]
+  delta <- backend[["future.wait.interval"]]
+  alpha <- backend[["future.wait.alpha"]]
+  t_end <- Sys.time() + backend[["future.wait.timeout"]]
+  i <- 1L
+  while (!(refresh_status(future) %in% TERMINAL)) {
+    if (Sys.time() > t_end) {
+      stop(FutureError("Timed out waiting for Databricks command", future = future))
+    }
+    Sys.sleep(min(delta * alpha^(i - 1L), 5))
+    i <- i + 1L
+  }
+
+  db <- future[["db"]]
+  if (db$status != "Finished") {
+    err <- FutureError(
+      sprintf("Databricks command ended with status '%s'%s", db$status,
+              if (is.null(db$cause)) "" else paste0(": ", db$cause)),
+      future = future
+    )
+    future[["result"]] <- err
+    future[["state"]] <- "interrupted"
+    stop(err)
+  }
+
+  local_out <- tempfile(fileext = ".rds")
+  on.exit(unlink(local_out), add = TRUE)
+  brickster::db_volume_read(db$out_path, destination = local_out)  # VERIFY
+  res <- readRDS(local_out)
+  if (!inherits(res, "FutureResult")) {
+    ex <- UnexpectedFutureResultError(future)
+    future[["result"]] <- ex
+    stop(ex)
+  }
+
+  # Best-effort cleanup of exchange files
+  for (f in c("input.rds", "output.rds")) {
+    try(brickster::db_volume_delete(file.path(db$run_dir, f)), silent = TRUE)
+  }
+
+  future[["result"]] <- res
+  future[["state"]] <- "finished"
+  res
+}
+
+# --- backend management -------------------------------------------------------
+
+#' @export
+nbrOfWorkers.DatabricksFutureBackend <- function(evaluator) evaluator[["workers"]]
+
+#' @export
+nbrOfFreeWorkers.DatabricksFutureBackend <- function(evaluator = NULL, background = FALSE, ...) {
+  used <- length(registry(evaluator[["reg"]], action = "list", earlySignal = FALSE))
+  max(evaluator[["workers"]] - used, 0L)
+}
+
+#' @export
+interruptFuture.DatabricksFutureBackend <- function(backend, future, ...) {
+  if (!isTRUE(backend[["interrupts"]])) return(future)
+  db <- future[["db"]]
+  if (!is.null(db) && !isTRUE(db$terminal)) {
+    try(brickster::db_context_command_cancel(                # VERIFY
+      cluster_id = backend[["cluster_id"]],
+      context_id = db$context_id, command_id = db$command_id
+    ), silent = TRUE)
+  }
+  future[["state"]] <- "interrupted"
+  future
+}
+
+#' @export
+stopWorkers.DatabricksFutureBackend <- function(backend, ...) {
+  reg <- backend[["reg"]]
+  futures <- registry(reg, action = "list", earlySignal = FALSE)
+  if (length(futures) > 0L) {
+    if (!isTRUE(backend[["interrupts"]])) {
+      backend[["interrupts"]] <- TRUE
+      on.exit(backend[["interrupts"]] <- FALSE, add = TRUE)
+    }
+    lapply(futures, cancel, interrupt = TRUE)
+    registry(reg, action = "reset")
+  }
+  # Destroy all execution contexts we created
+  pool <- backend[["ctx_pool"]]
+  for (id in pool$all) {
+    try(brickster::db_context_destroy(backend[["cluster_id"]], id), silent = TRUE)  # VERIFY
+  }
+  pool$all <- character(0)
+  pool$free <- character(0)
+  backend
+}

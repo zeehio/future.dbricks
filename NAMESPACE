@@ -1,0 +1,12 @@
+export(databricks_cluster)
+export(DatabricksFutureBackend)
+S3method(launchFuture, DatabricksFutureBackend)
+S3method(resolved, DatabricksFuture)
+S3method(result, DatabricksFuture)
+S3method(stopWorkers, DatabricksFutureBackend)
+S3method(nbrOfWorkers, DatabricksFutureBackend)
+S3method(nbrOfFreeWorkers, DatabricksFutureBackend)
+S3method(interruptFuture, DatabricksFutureBackend)
+importFrom(future, FutureBackend, FutureError, UnexpectedFutureResultError,
+           launchFuture, resolved, result, run, cancel, stopWorkers,
+           nbrOfWorkers, nbrOfFreeWorkers, interruptFuture)
