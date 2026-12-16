@@ -19,13 +19,14 @@ cluster with R available (a Databricks Runtime LTS is recommended),
 access to a writable directory in a Unity Catalog Volume, Databricks
 credentials configured for
 [brickster](https://github.com/databrickslabs/brickster) (for example
-`DATABRICKS_HOST` and `DATABRICKS_TOKEN`), and the `future` package
-installed on the cluster with the same version as locally.
+`DATABRICKS_HOST` and `DATABRICKS_TOKEN`), and the `future` package (\>=
+1.83.0) installed on the cluster with the same version as locally.
 
 The cluster R version should match your local R version in
 `major.minor`. By default the backend warns if they differ
 (`r_version_policy = "warning"`), while a missing or different `future`
-package is an error (`future_version_policy = "error"`).
+package is an error (`future_version_policy = "error"`). Each policy
+accepts `"warning"`, `"error"` or `"ignore"`.
 
 ## Launching a future
 
@@ -56,16 +57,32 @@ f <- future({
 value(f)
 ```
 
-The first future checks the cluster and volume environment, resolves the
-versioned package library, and verifies that the packages needed by the
-future are available. Contexts are pooled and reused between futures.
+The first future checks that the cluster is running, that `volume_dir`
+is writable, resolves the versioned package library, and verifies that
+the packages needed by the future are available. Contexts are pooled and
+reused between futures; dead contexts are replaced when detected. Check
+the environment at any time with
+[`db_check_env()`](https://zeehio.github.io/future.dbricks/reference/db_check_env.md):
+
+``` r
+
+db_check_env(
+  cluster_id = "0123-456789-abcdef",
+  lib_dir = file.path(volume_dir, "r-libs"),
+  packages = c("future", "jsonlite")
+)
+```
 
 Errors, warnings, messages, and stdout produced inside a future are
-relayed by `future` as with any other backend. Conditions that inherit
-from `"immediateCondition"` are signaled while the future is still
-running, which allows progress messages to reach the main R session
-before [`value()`](https://future.futureverse.org/reference/value.html)
-returns:
+relayed by `future` as with any other backend.
+
+### Immediate conditions and progress messages
+
+Conditions that inherit from `"immediateCondition"` are signaled while
+the future is still running, before
+[`value()`](https://future.futureverse.org/reference/value.html)
+returns. This is what [progressr](https://progressr.futureverse.org)
+uses to display live progress across futures:
 
 ``` r
 
@@ -82,12 +99,32 @@ f <- future({
 tryCatch(value(f), error = function(e) conditionMessage(e))
 ```
 
-When you are done, destroy the execution contexts with
-`plan(sequential)` or `db_close(backend)`:
+Internally, workers write conditions to a shared inbox directory
+`.future-dbricks-conditions-*` in `volume_dir`; the client collects,
+signals, and removes them while polling. The inbox is cleaned up by
+`plan(sequential)` /
+[`db_close()`](https://zeehio.github.io/future.dbricks/reference/db_close.md),
+and pending condition files for a future are removed when it is
+cancelled or times out.
+
+Immediate conditions are enabled by default. Pass
+`immediate_conditions = FALSE` to disable them and skip the extra volume
+listing during polling.
+
+With [progressr](https://progressr.futureverse.org):
 
 ``` r
 
-plan(sequential)
+library(progressr)
+
+with_progress({
+  p <- progressor(steps = 2)
+  value(future({
+    p(message = "step 1")
+    p(message = "step 2")
+    42
+  }))
+})
 ```
 
 ## Managing dependencies
@@ -96,7 +133,9 @@ Packages needed by futures must be installed on the cluster. The backend
 uses a versioned library directory inside the volume, with a suffix
 derived from the cluster Databricks Runtime and R versions, for example
 `r-libs-DBR17.3-R4.6` or `r-libs-DBR18.x-R4.5`. This prevents mixing
-packages compiled for incompatible environments.
+packages compiled for incompatible environments. If the path already
+ends with the matching suffix it is used as is; a mismatching suffix is
+an error.
 
 `lib_dir` is the base path of that library. It defaults to
 `file.path(volume_dir, "r-libs")`; set `lib_dir = NULL` to use only
@@ -104,9 +143,13 @@ cluster libraries, or pass another base path in the volume.
 
 Install packages with
 [`db_install_packages()`](https://zeehio.github.io/future.dbricks/reference/db_install_packages.md).
-They are compiled in a temporary directory on the cluster driver (the
-Unity Catalog Volume FUSE mount does not support append operations used
-while building packages) and then copied into the versioned library:
+Packages are compiled in a temporary directory on the cluster driver
+(the Unity Catalog Volume FUSE mount does not support append operations
+used while building packages), backed up if replacing an existing
+version, copied into the versioned library, validated by loading them
+from the volume, and recorded in `.future-databricks-manifest.rds`.
+
+CRAN or Posit Package Manager packages:
 
 ``` r
 
@@ -120,28 +163,64 @@ db_install_packages(
 )
 ```
 
-Check the environment and package availability before running futures:
+Bioconductor packages use `bioc = TRUE`. `BiocManager` selects the
+Bioconductor release matching the cluster R version; `repos` is used as
+the CRAN repository for CRAN dependencies. Extra arguments in `...` are
+forwarded to `BiocManager::install()`:
 
 ``` r
 
-db_check_env(
+db_install_packages(
   cluster_id = "0123-456789-abcdef",
   lib_dir = lib_dir,
-  packages = c("future", "jsonlite")
+  packages = "BiocGenerics",
+  repos = "https://p3m.dev/cran/latest",
+  bioc = TRUE
 )
 ```
 
-The automatic checks before a future use the same rules: missing
-packages fail with an install hint, package version differences produce
-a warning (see `future.dbricks.package_version_policy`), and `future`/R
-version checks are controlled by `future_version_policy` and
+Bioconductor packages with compiled code may require system libraries on
+the cluster nodes.
+
+Check the environment and package availability with
+[`db_check_env()`](https://zeehio.github.io/future.dbricks/reference/db_check_env.md).
+The automatic checks use the same rules: missing packages fail with an
+install hint, package version differences produce a warning (see
+`future.dbricks.package_version_policy`, default `"warning"`), and
+`future`/R version checks are controlled by `future_version_policy` and
 `r_version_policy`.
+
+## Polling, timeouts, cancellation, and retries
+
+Command status polling starts at 0.25 seconds, multiplies by 1.5 each
+round, and is capped at 5 seconds. Repeated calls to
+[`resolved()`](https://future.futureverse.org/reference/resolved.html)
+within 0.25 seconds reuse the cached non-terminal status
+(`future.dbricks.resolved.throttle`), and
+[`result()`](https://future.futureverse.org/reference/result.html) keeps
+its own backoff. The relevant options are:
+
+- `future.dbricks.wait.interval`, `future.dbricks.wait.alpha`, and
+  `future.dbricks.wait.max.interval`;
+- `future.dbricks.resolved.throttle` (`0` disables throttling);
+- `future.wait.timeout` (default 30 days) for the maximum wait in
+  [`result()`](https://future.futureverse.org/reference/result.html);
+- `future.dbricks.retries` and `future.dbricks.retry.delay` for
+  transient API retries (idempotent calls only; a future is never
+  automatically re-executed);
+- `future.dbricks.package_version_policy`.
+
+Invalid values fall back to safe defaults with a warning. On timeout,
+the remote command is cancelled, the context destroyed, and the run
+directory cleaned up. `cancel(f)` works with both `interrupt = TRUE` and
+`interrupt = FALSE`, freeing the worker and context.
 
 ## Parallel maps with furrr
 
-[furrr](https://github.com/futureverse/furrr) works with any Future API
-backend. With two workers, two tasks run at the same time on the cluster
-driver:
+[furrr](https://github.com/futureverse/furrr) and
+[future.apply](https://future.apply.futureverse.org) work with any
+Future API backend. With two workers, two tasks run at the same time on
+the cluster driver:
 
 ``` r
 
@@ -162,5 +241,23 @@ slow_square <- function(x) {
 
 future_map_dbl(1:4, slow_square)
 ```
+
+## Lifecycle and cleanup
+
+Execution contexts are pooled and reused between futures. When you are
+done, destroy the contexts with `plan(sequential)` or explicitly with
+[`db_close()`](https://zeehio.github.io/future.dbricks/reference/db_close.md):
+
+``` r
+
+backend <- future::plan("backend")
+db_close(backend)
+```
+
+[`db_close()`](https://zeehio.github.io/future.dbricks/reference/db_close.md)
+cancels active futures, destroys all execution contexts created by the
+backend, and removes the shared immediate-conditions inbox. A finalizer
+also cleans up contexts if the R session exits without closing the
+backend.
 
 Remember to restore a local plan with `plan(sequential)` when finished.

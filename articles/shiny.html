@@ -77,16 +77,24 @@ variables or a secret store, never from the UI:</p>
 <span></span>
 <span><span class="va">cluster_id</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"DBX_CLUSTER_ID"</span><span class="op">)</span></span>
 <span><span class="va">volume_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"DBX_VOLUME_DIR"</span><span class="op">)</span> <span class="co"># e.g. /Volumes/main/default/futures</span></span>
+<span><span class="va">lib_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">volume_dir</span>, <span class="st">"r-libs"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span></span>
 <span>  <span class="fu">future.dbricks</span><span class="fu">::</span><span class="va"><a href="../reference/dbricks_cluster.html">dbricks_cluster</a></span>,</span>
 <span>  cluster_id <span class="op">=</span> <span class="va">cluster_id</span>,</span>
 <span>  volume_dir <span class="op">=</span> <span class="va">volume_dir</span>,</span>
+<span>  lib_dir <span class="op">=</span> <span class="va">lib_dir</span>,</span>
 <span>  workers <span class="op">=</span> <span class="fl">2</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Choose <code>workers</code> according to how many long-running tasks
 the app should run at once on the cluster driver. They are shared by all
-Shiny sessions in the app, not one pool per user.</p>
+Shiny sessions in the app, not one pool per user. The first future
+checks the cluster is running, that the volume is writable, the
+local/cluster R and <code>future</code> versions, and that the packages
+required by each future are installed. Install missing packages ahead of
+time with <code><a href="../reference/db_install_packages.html">db_install_packages()</a></code> (including
+<code>bioc = TRUE</code> for Bioconductor packages and
+<code><a href="../reference/db_check_env.html">db_check_env()</a></code> to verify the environment).</p>
 </div>
 <div class="section level2">
 <h2 id="a-minimal-app-with-future_promise">A minimal app with future_promise<a class="anchor" aria-label="anchor" href="#a-minimal-app-with-future_promise"></a>
@@ -165,20 +173,53 @@ together with <code><a href="https://rstudio.github.io/promises/reference/future
 submissions with <code>bind_task_button()</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="lifecycle-and-cleanup">Lifecycle and cleanup<a class="anchor" aria-label="anchor" href="#lifecycle-and-cleanup"></a>
+<h2 id="progress-updates-and-immediate-conditions">Progress updates and immediate conditions<a class="anchor" aria-label="anchor" href="#progress-updates-and-immediate-conditions"></a>
 </h2>
+<p>Conditions that inherit from <code>"immediateCondition"</code> are
+relayed while the future is still running, so progress messages can
+update the UI before the result is ready. This works with
+<code><a href="https://rstudio.github.io/promises/reference/future_promise.html" class="external-link">future_promise()</a></code> just like with regular futures;
+<code>progressr</code> or a custom immediate condition can be used
+inside the expression:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rstudio.github.io/promises/reference/future_promise.html" class="external-link">future_promise</a></span><span class="op">(</span><span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/structure.html" class="external-link">structure</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>message <span class="op">=</span> <span class="st">"halfway there\n"</span>, call <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span>,</span>
+<span>    class <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"immediateCondition"</span>, <span class="st">"message"</span>, <span class="st">"condition"</span><span class="op">)</span></span>
+<span>  <span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/Sys.sleep.html" class="external-link">Sys.sleep</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
+<span>  <span class="fl">42</span></span>
+<span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
+<p>Immediate conditions are enabled by default and use a shared inbox
+directory in <code>volume_dir</code>; pass
+<code>immediate_conditions = FALSE</code> to disable them if you do not
+need live updates. Polling starts at 0.25 s with 1.5x backoff up to 5 s,
+and repeated <code><a href="https://future.futureverse.org/reference/resolved.html" class="external-link">resolved()</a></code> calls are throttled for 0.25 s by
+default to avoid excessive API calls. With several Shiny users, keep an
+eye on the API call volume and tune <code>future.dbricks.wait.*</code>
+options if needed.</p>
+</div>
+<div class="section level2">
+<h2 id="timeouts-cancellation-and-cleanup">Timeouts, cancellation, and cleanup<a class="anchor" aria-label="anchor" href="#timeouts-cancellation-and-cleanup"></a>
+</h2>
+<p>Long-running tasks can be bounded with
+<code>options(future.wait.timeout = ...)</code>; on timeout the remote
+command is cancelled, its context destroyed, and its run directory and
+pending condition files cleaned up. Cancelling a future with
+<code>cancel(f)</code> also releases its worker and context.</p>
 <p>Contexts are pooled and reused across Shiny sessions. Do not call
 <code>plan(sequential)</code> from a single user’s session if other
 sessions may still be running; instead close the backend when the app
 stops:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/onStop.html" class="external-link">onStop</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/db_close.html">db_close</a></span><span class="op">(</span><span class="fu">future</span><span class="fu">::</span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span><span class="st">"backend"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
 <p>If the app runs multiple workers, remember that all contexts share
-the driver’s CPU and memory. Keep tasks reasonably sized, and avoid
-passing large objects between the app and the cluster for every
-request.</p>
+the driver’s CPU and memory. Keep tasks reasonably sized, avoid passing
+large objects between the app and the cluster for every request, and
+destroy contexts with <code><a href="../reference/db_close.html">db_close()</a></code> or
+<code>plan(sequential)</code> when the app stops.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

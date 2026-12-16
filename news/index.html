@@ -36,10 +36,20 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="futuredbricks-0009000">future.dbricks 0.0.0.9000<a class="anchor" aria-label="anchor" href="#futuredbricks-0009000"></a></h2>
 <ul><li>Initial development version.</li>
-<li>Implements the Future API backend using Databricks execution contexts on the cluster driver, with results exchanged through a Unity Catalog Volume.</li>
-<li>Supports versioned package libraries on Unity Catalog Volumes, package installation, environment checks, cancellation, timeouts, retries, and immediate conditions through a shared inbox.</li>
+<li>Implements the Future API backend using Databricks execution contexts on the cluster driver, with payloads and results exchanged through a Unity Catalog Volume.</li>
+<li>Supports versioned package libraries on Unity Catalog Volumes with automatic DBR/R suffixes, package installation with staging on the driver and copy to the volume, backups when replacing packages, load validation, and a manifest.</li>
 <li>
-<code>db_install_packages(bioc = TRUE)</code> installs Bioconductor packages through <code>BiocManager::install()</code> using the same staging/copy workflow.</li>
+<code><a href="../reference/db_install_packages.html">db_install_packages()</a></code> supports CRAN/Posit repositories and Bioconductor via <code>bioc = TRUE</code> (<code>BiocManager::install()</code>).</li>
+<li>
+<code><a href="../reference/db_check_env.html">db_check_env()</a></code> reports local/cluster R and <code>future</code> versions, the resolved library path, and package availability; the backend checks the cluster is running, the volume is writable, required packages are present, and package version mismatches warn by default (<code>future.dbricks.package_version_policy</code>).</li>
+<li>Execution contexts are pooled, health-checked when reused, and destroyed by <code>plan(sequential)</code>, <code><a href="../reference/db_close.html">db_close()</a></code>, or a finalizer.</li>
+<li>Timeouts and both cancellation modes clean up remote commands, contexts, run directories, and pending immediate-condition files. Transient API calls retry with backoff without re-executing a future that may have started.</li>
+<li>Conditions inheriting from <code>immediateCondition</code> are relayed while futures are running through a shared inbox directory in the volume, enabled by default (<code>immediate_conditions = FALSE</code> disables it).</li>
+<li>Command status polling backs off from 0.25 s by 1.5x up to 5 s, configurable with <code>future.dbricks.wait.*</code>; repeated <code><a href="https://future.futureverse.org/reference/resolved.html" class="external-link">resolved()</a></code> calls are throttled (<code>future.dbricks.resolved.throttle</code>).</li>
+<li>Standard Future backend fields (<code>timeout</code>, <code>delta</code>, <code>alpha</code>, <code>wait.timeout</code>, <code>wait.interval</code>, <code>wait.alpha</code>) are exposed alongside <code>future.wait.*</code>.</li>
+<li>Tests cover the conformance subset of <code>future.tests</code>, <code>future.apply</code>, <code>furrr</code>, <code>progressr</code>, <code>seed = TRUE</code>, simulated Databricks behavior, and an opt-in real integration test skipped without Databricks credentials.</li>
+<li>Documentation includes two vignettes (getting started and Shiny), a pkgdown site configuration and workflow, and an R-CMD-check GitHub Actions workflow.</li>
+<li>Package license is MIT.</li>
 </ul></div>
   </main></div>
 
