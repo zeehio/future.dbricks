@@ -161,4 +161,4 @@ This package is an early prototype. The backend API is modelled on
 
 ## License
 
-Apache License (\>= 2).
+MIT License.
