@@ -669,13 +669,38 @@ install_packages_command <- function(
   packages,
   repos,
   dependencies,
-  extra_args
+  extra_args,
+  bioc = FALSE
 ) {
   extra_literal <- paste(deparse(extra_args, width.cutoff = 500L), collapse = " ")
   deps_literal <- paste(
     deparse(dependencies, width.cutoff = 500L),
     collapse = " "
   )
+  if (isTRUE(bioc)) {
+    install_block <- paste0(
+      "  .libPaths(c(staging, lib, .libPaths()))\n",
+      "  options(repos = c(CRAN = repos))\n",
+      "  if (!requireNamespace(\"BiocManager\", quietly = TRUE)) {\n",
+      "    install.packages(\"BiocManager\", lib = staging, repos = repos)\n",
+      "  }\n",
+      "  if (!requireNamespace(\"BiocManager\", quietly = TRUE)) {\n",
+      "    stop(\"Failed to install BiocManager\")\n",
+      "  }\n",
+      "  do.call(\n",
+      "    BiocManager::install,\n",
+      "    c(list(pkgs, lib = staging, update = FALSE, ask = FALSE, dependencies = deps), extra)\n",
+      "  )\n"
+    )
+  } else {
+    install_block <- paste0(
+      "  .libPaths(c(staging, lib, .libPaths()))\n",
+      "  do.call(\n",
+      "    install.packages,\n",
+      "    c(list(pkgs, lib = staging, repos = repos, dependencies = deps), extra)\n",
+      "  )\n"
+    )
+  }
   paste0(
     "(function() {\n",
     "  lib <- ", r_string_literal(lib_dir), "\n",
@@ -690,14 +715,12 @@ install_packages_command <- function(
     "  staging <- tempfile(\"future-databricks-lib-\")\n",
     "  dir.create(staging, recursive = TRUE)\n",
     "  on.exit(unlink(staging, recursive = TRUE, force = TRUE), add = TRUE)\n",
-    "  .libPaths(c(staging, lib, .libPaths()))\n",
-    "  do.call(\n",
-    "    install.packages,\n",
-    "    c(list(pkgs, lib = staging, repos = repos, dependencies = deps), extra)\n",
-    "  )\n",
+    install_block,
     "  installed <- list.dirs(staging, full.names = FALSE, recursive = FALSE)\n",
     "  installed <- installed[!startsWith(installed, \".\")]\n",
-    "  failed <- setdiff(pkgs, installed)\n",
+    "  lib_pkgs <- list.dirs(lib, full.names = FALSE, recursive = FALSE)\n",
+    "  lib_pkgs <- lib_pkgs[!startsWith(lib_pkgs, \".\")]\n",
+    "  failed <- setdiff(pkgs, union(installed, lib_pkgs))\n",
     "  if (length(failed) > 0L) {\n",
     "    stop(sprintf(\n",
     "      \"Failed to install package(s): %s\",\n",
@@ -793,6 +816,12 @@ parse_install_output <- function(output) {
 #' operations used during package installation), and the installed package
 #' directories are then copied into the volume library.
 #'
+#' Set `bioc = TRUE` to install Bioconductor packages through
+#' `BiocManager::install()`. `BiocManager` chooses the Bioconductor release
+#' matching the cluster R version, and `repos` is used as the CRAN repository
+#' for CRAN dependencies. Bioconductor packages with compiled code may require
+#' system libraries on the cluster nodes.
+#'
 #' @inheritParams db_check_env
 #' @param lib_dir Character scalar. Base path in a Unity Catalog Volume where
 #'   packages are installed. The version suffix is appended automatically (for
@@ -801,11 +830,15 @@ parse_install_output <- function(output) {
 #' @param packages Character vector of package names to install.
 #' @param repos Character scalar. CRAN or Posit Package Manager repository URL.
 #'   Defaults to the local `CRAN` repository option, or CRAN if unset.
-#' @param dependencies Passed to [utils::install.packages()]. Defaults to `NA`.
+#' @param dependencies Passed to [utils::install.packages()] (or to
+#'   `BiocManager::install()` when `bioc = TRUE`). Defaults to `NA`.
+#' @param bioc Logical scalar. If `TRUE`, install packages and their
+#'   dependencies with `BiocManager::install()`. Defaults to `FALSE`.
 #' @param timeout Numeric scalar. Maximum time in seconds to wait for the
 #'   installation command. Defaults to 1800 seconds.
-#' @param ... Additional arguments passed to [utils::install.packages()] on the
-#'   cluster. They must be simple R values that can be embedded in the command.
+#' @param ... Additional arguments passed to [utils::install.packages()] (or to
+#'   `BiocManager::install()` when `bioc = TRUE`) on the cluster. They must be
+#'   simple R values that can be embedded in the command.
 #'
 #' @returns A data frame with the installed package names and versions.
 #' @seealso [db_check_env()], [dbricks_cluster()]
@@ -816,6 +849,13 @@ parse_install_output <- function(output) {
 #'   lib_dir = "/Volumes/main/default/r-libs",
 #'   packages = c("future", "jsonlite")
 #' )
+#'
+#' db_install_packages(
+#'   cluster_id = "0123-456789-abcdef",
+#'   lib_dir = "/Volumes/main/default/r-libs",
+#'   packages = "BiocGenerics",
+#'   bioc = TRUE
+#' )
 #' }
 #' @export
 db_install_packages <- function(
@@ -824,6 +864,7 @@ db_install_packages <- function(
   packages,
   repos = NULL,
   dependencies = NA,
+  bioc = FALSE,
   timeout = getOption("future.dbricks.install.timeout", 1800),
   ...
 ) {
@@ -847,6 +888,9 @@ db_install_packages <- function(
   ) {
     stop("`repos` must be a non-empty character scalar.", call. = FALSE)
   }
+  if (!is.logical(bioc) || length(bioc) != 1L || is.na(bioc)) {
+    stop("`bioc` must be TRUE or FALSE.", call. = FALSE)
+  }
   lib_dir_base <- validate_volume_path(lib_dir, "lib_dir")
   info <- cluster_library_info(
     cluster_id = cluster_id,
@@ -856,8 +900,9 @@ db_install_packages <- function(
   effective_lib <- info$lib_dir
   message(
     sprintf(
-      "Installing %s into %s (cluster %s, R %s)",
+      "Installing %s%s into %s (cluster %s, R %s)",
       paste(packages, collapse = ", "),
+      if (isTRUE(bioc)) " (Bioconductor)" else "",
       effective_lib,
       info$dbr,
       info$r_version
@@ -871,7 +916,8 @@ db_install_packages <- function(
       packages = packages,
       repos = repos,
       dependencies = dependencies,
-      extra_args = extra_args
+      extra_args = extra_args,
+      bioc = bioc
     ),
     timeout = timeout
   )

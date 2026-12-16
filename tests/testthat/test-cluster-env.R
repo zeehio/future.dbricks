@@ -300,3 +300,57 @@ test_that("polling settings have safe defaults and validate invalid options", {
   expect_equal(backend_bad[["future.wait.max.interval"]], 5)
   expect_equal(backend_bad[["resolved.throttle"]], 0.25)
 })
+
+test_that("db_install_packages supports Bioconductor packages", {
+  local_fake_brickster()
+  calls <- character()
+  env_output <- sprintf(
+    "R_VERSION\t%s\nFUTURE_VERSION\t%s\n",
+    getRversion(), packageVersion("future")
+  )
+  responses <- c(
+    env_output,
+    env_output,
+    "INSTALLED\tBiocGenerics\t0.52.0\n"
+  )
+  i <- 0L
+  testthat::local_mocked_bindings(
+    run_cluster_command = function(cluster_id, command, ...) {
+      i <<- i + 1L
+      calls <<- c(calls, command)
+      responses[[min(i, length(responses))]]
+    },
+    .package = "future.dbricks"
+  )
+
+  installed <- db_install_packages(
+    cluster_id = "cluster-test",
+    lib_dir = "/Volumes/test/vol/futures/r-libs",
+    packages = "BiocGenerics",
+    repos = "https://example.invalid/cran",
+    bioc = TRUE
+  )
+
+  expect_equal(installed$package, "BiocGenerics")
+  expect_equal(installed$version, "0.52.0")
+  expect_length(calls, 3L)
+  install_cmd <- calls[[3L]]
+  expect_match(install_cmd, "BiocManager::install", fixed = TRUE)
+  expect_match(install_cmd, "update = FALSE", fixed = TRUE)
+  expect_match(install_cmd, "ask = FALSE", fixed = TRUE)
+  expect_match(install_cmd, "lib = staging", fixed = TRUE)
+  expect_match(install_cmd, "options(repos = c(CRAN = repos))", fixed = TRUE)
+  expect_match(install_cmd, "tempfile(\"future-databricks-lib-\")", fixed = TRUE)
+})
+
+test_that("db_install_packages validates bioc", {
+  expect_error(
+    db_install_packages(
+      cluster_id = "cluster-test",
+      lib_dir = "/Volumes/test/vol/futures/r-libs",
+      packages = "foo",
+      bioc = "yes"
+    ),
+    "`bioc` must be TRUE or FALSE"
+  )
+})

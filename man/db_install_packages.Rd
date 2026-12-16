@@ -10,6 +10,7 @@ db_install_packages(
   packages,
   repos = NULL,
   dependencies = NA,
+  bioc = FALSE,
   timeout = getOption("future.dbricks.install.timeout", 1800),
   ...
 )
@@ -28,13 +29,18 @@ suffix is also accepted; a mismatching suffix is an error.}
 \item{repos}{Character scalar. CRAN or Posit Package Manager repository URL.
 Defaults to the local \code{CRAN} repository option, or CRAN if unset.}
 
-\item{dependencies}{Passed to \code{\link[utils:install.packages]{utils::install.packages()}}. Defaults to \code{NA}.}
+\item{dependencies}{Passed to \code{\link[utils:install.packages]{utils::install.packages()}} (or to
+\code{BiocManager::install()} when \code{bioc = TRUE}). Defaults to \code{NA}.}
+
+\item{bioc}{Logical scalar. If \code{TRUE}, install packages and their
+dependencies with \code{BiocManager::install()}. Defaults to \code{FALSE}.}
 
 \item{timeout}{Numeric scalar. Maximum time in seconds to wait for the
 installation command. Defaults to 1800 seconds.}
 
-\item{...}{Additional arguments passed to \code{\link[utils:install.packages]{utils::install.packages()}} on the
-cluster. They must be simple R values that can be embedded in the command.}
+\item{...}{Additional arguments passed to \code{\link[utils:install.packages]{utils::install.packages()}} (or to
+\code{BiocManager::install()} when \code{bioc = TRUE}) on the cluster. They must be
+simple R values that can be embedded in the command.}
 }
 \value{
 A data frame with the installed package names and versions.
@@ -48,6 +54,12 @@ Packages are compiled and installed in a temporary directory on the cluster
 driver first (the Unity Catalog Volume FUSE mount does not support the append
 operations used during package installation), and the installed package
 directories are then copied into the volume library.
+
+Set \code{bioc = TRUE} to install Bioconductor packages through
+\code{BiocManager::install()}. \code{BiocManager} chooses the Bioconductor release
+matching the cluster R version, and \code{repos} is used as the CRAN repository
+for CRAN dependencies. Bioconductor packages with compiled code may require
+system libraries on the cluster nodes.
 }
 \examples{
 \dontrun{
@@ -55,6 +67,13 @@ db_install_packages(
   cluster_id = "0123-456789-abcdef",
   lib_dir = "/Volumes/main/default/r-libs",
   packages = c("future", "jsonlite")
+)
+
+db_install_packages(
+  cluster_id = "0123-456789-abcdef",
+  lib_dir = "/Volumes/main/default/r-libs",
+  packages = "BiocGenerics",
+  bioc = TRUE
 )
 }
 }
