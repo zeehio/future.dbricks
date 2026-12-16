@@ -10,6 +10,33 @@ or_else <- function(x, y) {
   if (is.null(x)) y else x
 }
 
+retry_api <- function(
+  fn,
+  ...,
+  max_tries = getOption("future.databricks.retries", 3L),
+  delay = getOption("future.databricks.retry.delay", 0.5)
+) {
+  max_tries <- as.integer(max_tries)
+  if (is.na(max_tries) || max_tries < 1L) {
+    max_tries <- 1L
+  }
+  attempt <- 1L
+  repeat {
+    result <- tryCatch(
+      list(ok = TRUE, value = fn(...)),
+      error = function(e) list(ok = FALSE, error = e)
+    )
+    if (isTRUE(result$ok)) {
+      return(result$value)
+    }
+    if (attempt >= max_tries) {
+      stop(result$error)
+    }
+    Sys.sleep(delay * 2^(attempt - 1L))
+    attempt <- attempt + 1L
+  }
+}
+
 r_major_minor <- function(version) {
   parts <- strsplit(as.character(version), ".", fixed = TRUE)[[1L]]
   if (length(parts) >= 2L) {
@@ -62,8 +89,65 @@ validate_volume_path <- function(path, arg) {
 }
 
 cluster_runtime_label <- function(cluster_id) {
-  cluster <- brickster::db_cluster_get(cluster_id)
+  cluster <- retry_api(brickster::db_cluster_get, cluster_id)
+  state <- cluster$state
+  if (!is.null(state) && !identical(toupper(state), "RUNNING")) {
+    stop(
+      sprintf(
+        "Databricks cluster '%s' is not running (state: %s). Start it before using future.databricks.",
+        cluster_id, state
+      ),
+      call. = FALSE
+    )
+  }
   parse_dbr_version(cluster$spark_version)
+}
+
+check_volume_dir <- function(volume_dir) {
+  volume_dir <- validate_volume_path(volume_dir, "volume_dir")
+  exists <- retry_api(brickster::db_volume_dir_exists, volume_dir)
+  if (!isTRUE(exists)) {
+    stop(
+      sprintf(
+        "`volume_dir` does not exist or is not accessible: %s",
+        volume_dir
+      ),
+      call. = FALSE
+    )
+  }
+  local_probe <- tempfile(fileext = ".txt")
+  on.exit(unlink(local_probe), add = TRUE)
+  writeLines("probe", local_probe)
+  probe <- file.path(
+    volume_dir,
+    paste0(
+      ".future-databricks-probe-",
+      Sys.getpid(), "-",
+      paste(sample(c(letters, 0:9), 8, replace = TRUE), collapse = "")
+    )
+  )
+  write_error <- tryCatch(
+    {
+      retry_api(
+        brickster::db_volume_write,
+        probe, local_probe,
+        overwrite = TRUE
+      )
+      NULL
+    },
+    error = function(e) e
+  )
+  if (inherits(write_error, "error")) {
+    stop(
+      sprintf(
+        "`volume_dir` is not writable: %s (%s)",
+        volume_dir, conditionMessage(write_error)
+      ),
+      call. = FALSE
+    )
+  }
+  try(retry_api(brickster::db_volume_delete, probe), silent = TRUE)
+  invisible(TRUE)
 }
 
 lib_dir_with_suffix <- function(lib_dir_base, dbr_label, r_version) {
@@ -189,7 +273,7 @@ run_cluster_command <- function(
     )$id
     on.exit(
       try(
-        brickster::db_context_destroy(cluster_id, context_id),
+        retry_api(brickster::db_context_destroy, cluster_id, context_id),
         silent = TRUE
       ),
       add = TRUE
@@ -205,7 +289,8 @@ run_cluster_command <- function(
   deadline <- Sys.time() + timeout
   i <- 1L
   repeat {
-    st <- brickster::db_context_command_status(
+    st <- retry_api(
+      brickster::db_context_command_status,
       cluster_id = cluster_id,
       context_id = context_id,
       command_id = cmd$id
@@ -216,7 +301,8 @@ run_cluster_command <- function(
     }
     if (Sys.time() > deadline) {
       try(
-        brickster::db_context_command_cancel(
+        retry_api(
+          brickster::db_context_command_cancel,
           cluster_id = cluster_id,
           context_id = context_id,
           command_id = cmd$id
@@ -282,7 +368,7 @@ cluster_library_info <- function(
   )$id
   on.exit(
     try(
-      brickster::db_context_destroy(cluster_id, context_id),
+      retry_api(brickster::db_context_destroy, cluster_id, context_id),
       silent = TRUE
     ),
     add = TRUE
@@ -618,11 +704,24 @@ install_packages_command <- function(
     "      paste(failed, collapse = \", \")\n",
     "    ))\n",
     "  }\n",
+    "  backup <- tempfile(\"future-databricks-backup-\")\n",
+    "  dir.create(backup, recursive = TRUE)\n",
+    "  on.exit(unlink(backup, recursive = TRUE, force = TRUE), add = TRUE)\n",
     "  for (p in installed) {\n",
     "    dest <- file.path(lib, p)\n",
-    "    if (dir.exists(dest)) unlink(dest, recursive = TRUE, force = TRUE)\n",
+    "    had_old <- dir.exists(dest)\n",
+    "    if (had_old) {\n",
+    "      ok_backup <- file.copy(dest, backup, recursive = TRUE, overwrite = TRUE)\n",
+    "      if (!isTRUE(ok_backup)) {\n",
+    "        stop(sprintf(\"Failed to back up package %s from %s\", p, lib))\n",
+    "      }\n",
+    "      unlink(dest, recursive = TRUE, force = TRUE)\n",
+    "    }\n",
     "    ok <- file.copy(file.path(staging, p), lib, recursive = TRUE, overwrite = TRUE)\n",
     "    if (!isTRUE(ok)) {\n",
+    "      if (had_old) {\n",
+    "        file.copy(file.path(backup, p), lib, recursive = TRUE, overwrite = TRUE)\n",
+    "      }\n",
     "      stop(sprintf(\"Failed to copy package %s into %s\", p, lib))\n",
     "    }\n",
     "  }\n",
@@ -646,6 +745,22 @@ install_packages_command <- function(
     "      \"Installed package(s) cannot be loaded from %s: %s\",\n",
     "      lib, paste(bad, collapse = \", \")\n",
     "    ))\n",
+    "  }\n",
+    "  manifest_path <- file.path(lib, \".future-databricks-manifest.rds\")\n",
+    "  manifest <- if (file.exists(manifest_path)) {\n",
+    "    tryCatch(readRDS(manifest_path), error = function(e) list())\n",
+    "  } else {\n",
+    "    list()\n",
+    "  }\n",
+    "  manifest_packages <- manifest$packages\n",
+    "  if (is.null(manifest_packages)) manifest_packages <- character()\n",
+    "  manifest_packages[names(versions)] <- versions\n",
+    "  manifest$packages <- manifest_packages\n",
+    "  manifest$updated <- format(Sys.time(), \"%Y-%m-%dT%H:%M:%SZ\", tz = \"UTC\")\n",
+    "  local_manifest <- tempfile(fileext = \".rds\")\n",
+    "  saveRDS(manifest, local_manifest)\n",
+    "  if (!isTRUE(file.copy(local_manifest, manifest_path, overwrite = TRUE))) {\n",
+    "    stop(sprintf(\"Failed to write manifest in %s\", lib))\n",
     "  }\n",
     "  cat(sprintf(\"INSTALLED\\t%s\\t%s\\n\", names(versions), versions), sep = \"\")\n",
     "})()"
