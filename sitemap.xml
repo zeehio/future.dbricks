@@ -8,10 +8,10 @@
 <url><loc>https://zeehio.github.io/future.dbricks/authors.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/index.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/news/index.html</loc></url>
-<url><loc>https://zeehio.github.io/future.dbricks/reference/db_check_env.html</loc></url>
-<url><loc>https://zeehio.github.io/future.dbricks/reference/db_close.html</loc></url>
-<url><loc>https://zeehio.github.io/future.dbricks/reference/db_install_packages.html</loc></url>
+<url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_check_env.html</loc></url>
+<url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_close.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_cluster.html</loc></url>
+<url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/reference/future.dbricks-package.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/reference/index.html</loc></url>
 </urlset>

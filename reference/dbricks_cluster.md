@@ -116,7 +116,7 @@ By default, packages are loaded from a versioned directory inside
 `"/Volumes/main/default/futures/r-libs-DBR17.3-R4.6"`, which is added to
 [`.libPaths()`](https://rdrr.io/r/base/libPaths.html) in each cluster
 context. Use
-[`db_install_packages()`](https://zeehio.github.io/future.dbricks/reference/db_install_packages.md)
+[`dbricks_install_packages()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.md)
 to install packages there. Before launching the first future, the
 backend checks the local and cluster versions of R and `future` and
 verifies that the packages required by the future are available.

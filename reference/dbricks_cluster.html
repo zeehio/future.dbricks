@@ -149,7 +149,7 @@ controls driver-side parallelism and does not use the cluster worker nodes.</p>
 <p>By default, packages are loaded from a versioned directory inside
 <code>volume_dir</code>, such as <code>"/Volumes/main/default/futures/r-libs-DBR17.3-R4.6"</code>,
 which is added to <code><a href="https://rdrr.io/r/base/libPaths.html" class="external-link">.libPaths()</a></code> in each cluster context. Use
-<code><a href="db_install_packages.html">db_install_packages()</a></code> to install packages there. Before launching the first
+<code><a href="dbricks_install_packages.html">dbricks_install_packages()</a></code> to install packages there. Before launching the first
 future, the backend checks the local and cluster versions of R and <code>future</code>
 and verifies that the packages required by the future are available.</p>
 <p>Conditions that inherit from <code>"immediateCondition"</code> are relayed while the

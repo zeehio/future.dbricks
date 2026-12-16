@@ -38,9 +38,9 @@ in the app, not one pool per user. The first future checks the cluster
 is running, that the volume is writable, the local/cluster R and
 `future` versions, and that the packages required by each future are
 installed. Install missing packages ahead of time with
-[`db_install_packages()`](https://zeehio.github.io/future.dbricks/reference/db_install_packages.md)
+[`dbricks_install_packages()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.md)
 (including `bioc = TRUE` for Bioconductor packages and
-[`db_check_env()`](https://zeehio.github.io/future.dbricks/reference/db_check_env.md)
+[`dbricks_check_env()`](https://zeehio.github.io/future.dbricks/reference/dbricks_check_env.md)
 to verify the environment).
 
 ## A minimal app with future_promise
@@ -89,7 +89,7 @@ Because the plan uses the Databricks cluster, the
 expression is serialized and evaluated in a cluster R context. Packages
 referenced in the expression must be installed in the cluster library
 (see
-[`db_install_packages()`](https://zeehio.github.io/future.dbricks/reference/db_install_packages.md)
+[`dbricks_install_packages()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.md)
 in the getting-started vignette).
 
 ## Handling errors and user feedback
@@ -173,7 +173,7 @@ still be running; instead close the backend when the app stops:
 ``` r
 
 onStop(function() {
-  db_close(future::plan("backend"))
+  dbricks_close(future::plan("backend"))
 })
 ```
 
@@ -181,5 +181,5 @@ If the app runs multiple workers, remember that all contexts share the
 driver’s CPU and memory. Keep tasks reasonably sized, avoid passing
 large objects between the app and the cluster for every request, and
 destroy contexts with
-[`db_close()`](https://zeehio.github.io/future.dbricks/reference/db_close.md)
+[`dbricks_close()`](https://zeehio.github.io/future.dbricks/reference/dbricks_close.md)
 or `plan(sequential)` when the app stops.

@@ -10,10 +10,10 @@
   automatic DBR/R suffixes, package installation with staging on the
   driver and copy to the volume, backups when replacing packages, load
   validation, and a manifest.
-- [`db_install_packages()`](https://zeehio.github.io/future.dbricks/reference/db_install_packages.md)
+- [`dbricks_install_packages()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.md)
   supports CRAN/Posit repositories and Bioconductor via `bioc = TRUE`
   (`BiocManager::install()`).
-- [`db_check_env()`](https://zeehio.github.io/future.dbricks/reference/db_check_env.md)
+- [`dbricks_check_env()`](https://zeehio.github.io/future.dbricks/reference/dbricks_check_env.md)
   reports local/cluster R and `future` versions, the resolved library
   path, and package availability; the backend checks the cluster is
   running, the volume is writable, required packages are present, and
@@ -21,7 +21,7 @@
   (`future.dbricks.package_version_policy`).
 - Execution contexts are pooled, health-checked when reused, and
   destroyed by `plan(sequential)`,
-  [`db_close()`](https://zeehio.github.io/future.dbricks/reference/db_close.md),
+  [`dbricks_close()`](https://zeehio.github.io/future.dbricks/reference/dbricks_close.md),
   or a finalizer.
 - Timeouts and both cancellation modes clean up remote commands,
   contexts, run directories, and pending immediate-condition files.

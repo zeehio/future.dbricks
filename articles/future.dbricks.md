@@ -62,11 +62,11 @@ is writable, resolves the versioned package library, and verifies that
 the packages needed by the future are available. Contexts are pooled and
 reused between futures; dead contexts are replaced when detected. Check
 the environment at any time with
-[`db_check_env()`](https://zeehio.github.io/future.dbricks/reference/db_check_env.md):
+[`dbricks_check_env()`](https://zeehio.github.io/future.dbricks/reference/dbricks_check_env.md):
 
 ``` r
 
-db_check_env(
+dbricks_check_env(
   cluster_id = "0123-456789-abcdef",
   lib_dir = file.path(volume_dir, "r-libs"),
   packages = c("future", "jsonlite")
@@ -103,7 +103,7 @@ Internally, workers write conditions to a shared inbox directory
 `.future-dbricks-conditions-*` in `volume_dir`; the client collects,
 signals, and removes them while polling. The inbox is cleaned up by
 `plan(sequential)` /
-[`db_close()`](https://zeehio.github.io/future.dbricks/reference/db_close.md),
+[`dbricks_close()`](https://zeehio.github.io/future.dbricks/reference/dbricks_close.md),
 and pending condition files for a future are removed when it is
 cancelled or times out.
 
@@ -142,7 +142,7 @@ an error.
 cluster libraries, or pass another base path in the volume.
 
 Install packages with
-[`db_install_packages()`](https://zeehio.github.io/future.dbricks/reference/db_install_packages.md).
+[`dbricks_install_packages()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.md).
 Packages are compiled in a temporary directory on the cluster driver
 (the Unity Catalog Volume FUSE mount does not support append operations
 used while building packages), backed up if replacing an existing
@@ -155,7 +155,7 @@ CRAN or Posit Package Manager packages:
 
 lib_dir <- "/Volumes/main/default/futures/r-libs"
 
-db_install_packages(
+dbricks_install_packages(
   cluster_id = "0123-456789-abcdef",
   lib_dir = lib_dir,
   packages = c("future", "jsonlite"),
@@ -170,7 +170,7 @@ forwarded to `BiocManager::install()`:
 
 ``` r
 
-db_install_packages(
+dbricks_install_packages(
   cluster_id = "0123-456789-abcdef",
   lib_dir = lib_dir,
   packages = "BiocGenerics",
@@ -183,7 +183,7 @@ Bioconductor packages with compiled code may require system libraries on
 the cluster nodes.
 
 Check the environment and package availability with
-[`db_check_env()`](https://zeehio.github.io/future.dbricks/reference/db_check_env.md).
+[`dbricks_check_env()`](https://zeehio.github.io/future.dbricks/reference/dbricks_check_env.md).
 The automatic checks use the same rules: missing packages fail with an
 install hint, package version differences produce a warning (see
 `future.dbricks.package_version_policy`, default `"warning"`), and
@@ -246,15 +246,15 @@ future_map_dbl(1:4, slow_square)
 
 Execution contexts are pooled and reused between futures. When you are
 done, destroy the contexts with `plan(sequential)` or explicitly with
-[`db_close()`](https://zeehio.github.io/future.dbricks/reference/db_close.md):
+[`dbricks_close()`](https://zeehio.github.io/future.dbricks/reference/dbricks_close.md):
 
 ``` r
 
 backend <- future::plan("backend")
-db_close(backend)
+dbricks_close(backend)
 ```
 
-[`db_close()`](https://zeehio.github.io/future.dbricks/reference/db_close.md)
+[`dbricks_close()`](https://zeehio.github.io/future.dbricks/reference/dbricks_close.md)
 cancels active futures, destroys all execution contexts created by the
 backend, and removes the shared immediate-conditions inbox. A finalizer
 also cleans up contexts if the R session exits without closing the

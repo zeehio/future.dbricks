@@ -60,7 +60,7 @@
 <li>An existing, running, interactive (all-purpose) Databricks cluster with R available. A Databricks Runtime LTS is recommended.</li>
 <li>Access to a writable directory in a Unity Catalog Volume from the cluster (through the <code>/Volumes</code> FUSE mount), and from the local R session.</li>
 <li>Local and cluster R versions should match in <code>major.minor</code>. The package checks this before running futures and warns (or stops, depending on <code>r_version_policy</code>) when they differ.</li>
-<li>The <code>future</code> package (&gt;= 1.83.0) must be available on the cluster with the same version as locally. Use <code><a href="reference/db_install_packages.html">db_install_packages()</a></code> to install it into the volume library, or install it as a cluster library.</li>
+<li>The <code>future</code> package (&gt;= 1.83.0) must be available on the cluster with the same version as locally. Use <code><a href="reference/dbricks_install_packages.html">dbricks_install_packages()</a></code> to install it into the volume library, or install it as a cluster library.</li>
 <li>Databricks credentials available to <a href="https://github.com/databrickslabs/brickster" class="external-link">brickster</a> (for example, <code>DATABRICKS_HOST</code> and <code>DATABRICKS_TOKEN</code>).</li>
 </ul>
 </div>
@@ -101,7 +101,7 @@
 <div class="section level2">
 <h2 id="package-library-on-the-volume">Package library on the volume<a class="anchor" aria-label="anchor" href="#package-library-on-the-volume"></a>
 </h2>
-<p>Packages needed by futures can be installed in a versioned directory on a Unity Catalog Volume. The suffix combines the Databricks Runtime version and the cluster R version, for example <code>r-libs-DBR17.3-R4.6</code> or <code>r-libs-DBR18.x-R4.5</code>. This prevents mixing packages compiled for incompatible environments. If a path already ends in a suffix, it is used as is when it matches the cluster; a mismatching suffix is an error. The same resolver is used by <code><a href="reference/dbricks_cluster.html">dbricks_cluster()</a></code>, <code><a href="reference/db_check_env.html">db_check_env()</a></code>, and <code><a href="reference/db_install_packages.html">db_install_packages()</a></code>.</p>
+<p>Packages needed by futures can be installed in a versioned directory on a Unity Catalog Volume. The suffix combines the Databricks Runtime version and the cluster R version, for example <code>r-libs-DBR17.3-R4.6</code> or <code>r-libs-DBR18.x-R4.5</code>. This prevents mixing packages compiled for incompatible environments. If a path already ends in a suffix, it is used as is when it matches the cluster; a mismatching suffix is an error. The same resolver is used by <code><a href="reference/dbricks_cluster.html">dbricks_cluster()</a></code>, <code><a href="reference/dbricks_check_env.html">dbricks_check_env()</a></code>, and <code><a href="reference/dbricks_install_packages.html">dbricks_install_packages()</a></code>.</p>
 <p>Packages are compiled in a temporary directory on the cluster driver (the Unity Catalog Volume FUSE mount does not support the append operations used during compilation), backed up if replacing an existing version, copied into the versioned library, validated by loading them from the volume, and recorded in <code>.future-databricks-manifest.rds</code>. If a requested package is already present in the volume library it does not need to be re-downloaded.</p>
 <div class="section level3">
 <h3 id="cran-and-posit-package-manager">CRAN and Posit Package Manager<a class="anchor" aria-label="anchor" href="#cran-and-posit-package-manager"></a>
@@ -109,7 +109,7 @@
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lib_dir</span> <span class="op">&lt;-</span> <span class="st">"/Volumes/main/default/futures/r-libs"</span></span>
 <span></span>
-<span><span class="fu"><a href="reference/db_install_packages.html">db_install_packages</a></span><span class="op">(</span></span>
+<span><span class="fu"><a href="reference/dbricks_install_packages.html">dbricks_install_packages</a></span><span class="op">(</span></span>
 <span>  cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span>,</span>
 <span>  lib_dir <span class="op">=</span> <span class="va">lib_dir</span>,</span>
 <span>  packages <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"future"</span>, <span class="st">"jsonlite"</span><span class="op">)</span>,</span>
@@ -121,7 +121,7 @@
 </h3>
 <p>Use <code>bioc = TRUE</code> to install Bioconductor packages and their Bioconductor/CRAN dependencies through <code>BiocManager::install()</code>. <code>BiocManager</code> selects the Bioconductor release matching the cluster R version; <code>repos</code> is used as the CRAN repository for CRAN dependencies. Extra arguments in <code>...</code> are forwarded to <code>BiocManager::install()</code> (for example <code>version = "..."</code>).</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/db_install_packages.html">db_install_packages</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="reference/dbricks_install_packages.html">dbricks_install_packages</a></span><span class="op">(</span></span>
 <span>  cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span>,</span>
 <span>  lib_dir <span class="op">=</span> <span class="va">lib_dir</span>,</span>
 <span>  packages <span class="op">=</span> <span class="st">"BiocGenerics"</span>,</span>
@@ -134,12 +134,12 @@
 <h3 id="checking-the-environment">Checking the environment<a class="anchor" aria-label="anchor" href="#checking-the-environment"></a>
 </h3>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/db_check_env.html">db_check_env</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="reference/dbricks_check_env.html">dbricks_check_env</a></span><span class="op">(</span></span>
 <span>  cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span>,</span>
 <span>  lib_dir <span class="op">=</span> <span class="va">lib_dir</span>,</span>
 <span>  packages <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"future"</span>, <span class="st">"jsonlite"</span>, <span class="st">"BiocGenerics"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p><code><a href="reference/db_check_env.html">db_check_env()</a></code> reports the local and cluster versions of R and <code>future</code>, the resolved library path, and the availability of requested packages. The same version checks run automatically before the first future is launched. <code>r_version_policy</code> and <code>future_version_policy</code> control whether mismatches warn, error, or are ignored; package version differences during launch warn by default and can be configured with <code>options(future.dbricks.package_version_policy = "warning")</code> (<code>"error"</code> or <code>"ignore"</code> are also accepted).</p>
+<p><code><a href="reference/dbricks_check_env.html">dbricks_check_env()</a></code> reports the local and cluster versions of R and <code>future</code>, the resolved library path, and the availability of requested packages. The same version checks run automatically before the first future is launched. <code>r_version_policy</code> and <code>future_version_policy</code> control whether mismatches warn, error, or are ignored; package version differences during launch warn by default and can be configured with <code>options(future.dbricks.package_version_policy = "warning")</code> (<code>"error"</code> or <code>"ignore"</code> are also accepted).</p>
 </div>
 <div class="section level3">
 <h3 id="parallel-maps-with-furrr--futureapply">Parallel maps with furrr / future.apply<a class="anchor" aria-label="anchor" href="#parallel-maps-with-furrr--futureapply"></a>
@@ -163,7 +163,7 @@
 <div class="section level2">
 <h2 id="progress-updates-and-immediate-conditions">Progress updates and immediate conditions<a class="anchor" aria-label="anchor" href="#progress-updates-and-immediate-conditions"></a>
 </h2>
-<p>Conditions that inherit from <code>"immediateCondition"</code> (for example progress messages from <code>progressr</code>) are relayed while the future is still running, before <code><a href="https://future.futureverse.org/reference/value.html" class="external-link">value()</a></code> returns. The worker writes them through a shared inbox directory <code>.future-dbricks-conditions-*</code> inside <code>volume_dir</code>; the client collects, signals, and removes them during polling. This is enabled by default; set <code>immediate_conditions = FALSE</code> to disable it and avoid the extra volume listing calls. The inbox is removed by <code>plan(sequential)</code>/<code><a href="reference/db_close.html">db_close()</a></code>, and pending files for a future are removed when it is cancelled or times out.</p>
+<p>Conditions that inherit from <code>"immediateCondition"</code> (for example progress messages from <code>progressr</code>) are relayed while the future is still running, before <code><a href="https://future.futureverse.org/reference/value.html" class="external-link">value()</a></code> returns. The worker writes them through a shared inbox directory <code>.future-dbricks-conditions-*</code> inside <code>volume_dir</code>; the client collects, signals, and removes them during polling. This is enabled by default; set <code>immediate_conditions = FALSE</code> to disable it and avoid the extra volume listing calls. The inbox is removed by <code>plan(sequential)</code>/<code><a href="reference/dbricks_close.html">dbricks_close()</a></code>, and pending files for a future are removed when it is cancelled or times out.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://progressr.futureverse.org" class="external-link">progressr</a></span><span class="op">)</span></span>
 <span></span>
@@ -190,7 +190,7 @@
 <li>
 <code>future.dbricks.retries</code> (default <code>3</code>) and <code>future.dbricks.retry.delay</code> (default <code>0.5</code>) control retries with exponential backoff for idempotent API calls. A future that may have started is never re-executed automatically.</li>
 </ul>
-<p>Invalid values fall back to the defaults with a warning. <code>cancel(f)</code> releases the worker and context for both <code>interrupt = TRUE</code> and <code>interrupt = FALSE</code>. Dead execution contexts are detected when reused and replaced. <code>future</code> timeout, cancellation, and <code><a href="reference/db_close.html">db_close()</a></code> all release the associated contexts and clean up temporary volume files.</p>
+<p>Invalid values fall back to the defaults with a warning. <code>cancel(f)</code> releases the worker and context for both <code>interrupt = TRUE</code> and <code>interrupt = FALSE</code>. Dead execution contexts are detected when reused and replaced. <code>future</code> timeout, cancellation, and <code><a href="reference/dbricks_close.html">dbricks_close()</a></code> all release the associated contexts and clean up temporary volume files.</p>
 </div>
 <div class="section level2">
 <h2 id="lifecycle-and-cleanup">Lifecycle and cleanup<a class="anchor" aria-label="anchor" href="#lifecycle-and-cleanup"></a>
@@ -198,7 +198,7 @@
 <p>Execution contexts are pooled and reused between futures. Destroy them with <code>plan(sequential)</code> or explicitly:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">backend</span> <span class="op">&lt;-</span> <span class="fu">future</span><span class="fu">::</span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span><span class="st">"backend"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/db_close.html">db_close</a></span><span class="op">(</span><span class="va">backend</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="reference/dbricks_close.html">dbricks_close</a></span><span class="op">(</span><span class="va">backend</span><span class="op">)</span></span></code></pre></div>
 <p>The backend also registers a finalizer to destroy its contexts on exit.</p>
 </div>
 <div class="section level2">

@@ -92,9 +92,9 @@ Shiny sessions in the app, not one pool per user. The first future
 checks the cluster is running, that the volume is writable, the
 local/cluster R and <code>future</code> versions, and that the packages
 required by each future are installed. Install missing packages ahead of
-time with <code><a href="../reference/db_install_packages.html">db_install_packages()</a></code> (including
+time with <code><a href="../reference/dbricks_install_packages.html">dbricks_install_packages()</a></code> (including
 <code>bioc = TRUE</code> for Bioconductor packages and
-<code><a href="../reference/db_check_env.html">db_check_env()</a></code> to verify the environment).</p>
+<code><a href="../reference/dbricks_check_env.html">dbricks_check_env()</a></code> to verify the environment).</p>
 </div>
 <div class="section level2">
 <h2 id="a-minimal-app-with-future_promise">A minimal app with future_promise<a class="anchor" aria-label="anchor" href="#a-minimal-app-with-future_promise"></a>
@@ -136,8 +136,9 @@ without blocking the session:</p>
 <p>Because the plan uses the Databricks cluster, the
 <code><a href="https://rstudio.github.io/promises/reference/future_promise.html" class="external-link">future_promise()</a></code> expression is serialized and evaluated in
 a cluster R context. Packages referenced in the expression must be
-installed in the cluster library (see <code><a href="../reference/db_install_packages.html">db_install_packages()</a></code>
-in the getting-started vignette).</p>
+installed in the cluster library (see
+<code><a href="../reference/dbricks_install_packages.html">dbricks_install_packages()</a></code> in the getting-started
+vignette).</p>
 </div>
 <div class="section level2">
 <h2 id="handling-errors-and-user-feedback">Handling errors and user feedback<a class="anchor" aria-label="anchor" href="#handling-errors-and-user-feedback"></a>
@@ -213,12 +214,12 @@ sessions may still be running; instead close the backend when the app
 stops:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/onStop.html" class="external-link">onStop</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="../reference/db_close.html">db_close</a></span><span class="op">(</span><span class="fu">future</span><span class="fu">::</span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span><span class="st">"backend"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/dbricks_close.html">dbricks_close</a></span><span class="op">(</span><span class="fu">future</span><span class="fu">::</span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span><span class="st">"backend"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
 <p>If the app runs multiple workers, remember that all contexts share
 the driver’s CPU and memory. Keep tasks reasonably sized, avoid passing
 large objects between the app and the cluster for every request, and
-destroy contexts with <code><a href="../reference/db_close.html">db_close()</a></code> or
+destroy contexts with <code><a href="../reference/dbricks_close.html">dbricks_close()</a></code> or
 <code>plan(sequential)</code> when the app stops.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
