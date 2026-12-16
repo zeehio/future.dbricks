@@ -24,14 +24,57 @@ TERMINAL <- c("Finished", "Error", "Cancelled")
 
 #' Databricks cluster futures
 #'
-#' WARNING: must never be called; only for use with future::plan(), e.g.
-#' `plan(databricks_cluster, cluster_id = "...", volume_dir = "/Volumes/c/s/v/futures", workers = 4)`
+#' Evaluate futures on an existing interactive Databricks cluster using the
+#' Databricks Command Execution API through \pkg{brickster}. Each future is run
+#' in an R execution context of the cluster, and its payload and result are
+#' exchanged as RDS files in a Unity Catalog Volume.
 #'
-#' @param cluster_id Interactive cluster id.
-#' @param volume_dir UC Volume directory used to exchange futures and results.
-#' @param workers Max concurrent R execution contexts (driver-side parallelism).
-#' @param envir Environment from where globals are identified.
-#' @param ... Passed to `future::FutureBackend()`.
+#' @details
+#' Use `databricks_cluster` only with [future::plan()], for example:
+#' `plan(databricks_cluster, cluster_id = "...", volume_dir = "/Volumes/c/s/v/futures", workers = 4)`.
+#' Do not call `databricks_cluster()` directly.
+#'
+#' The cluster must already be running and must have R available, access to
+#' the Unity Catalog Volume through the `/Volumes` FUSE mount, and the
+#' `future` package (and any package required by the futures) installed.
+#' Each execution context is an R process on the cluster driver, so `workers`
+#' controls driver-side parallelism and does not use the cluster worker nodes.
+#'
+#' @param cluster_id Character scalar. The ID of an interactive Databricks
+#'   cluster.
+#' @param volume_dir Character scalar. Path to an existing, writable directory
+#'   in a Unity Catalog Volume (for example, `"/Volumes/main/default/futures"`),
+#'   used to exchange inputs and results with the cluster.
+#' @param workers Positive integer. Maximum number of concurrent R execution
+#'   contexts on the cluster driver. Defaults to `2`.
+#' @param envir Environment from which globals are identified. Passed by
+#'   [future::plan()].
+#' @param ... Additional arguments passed to [future::FutureBackend()], or
+#'   from [future::plan()] to the backend factory.
+#'
+#' @returns `databricks_cluster` is a function with the `future` class, used
+#'   as a [future::plan()] strategy. `DatabricksFutureBackend()` returns a
+#'   `DatabricksFutureBackend` object.
+#'
+#' @examples
+#' \dontrun{
+#' library(future)
+#' plan(
+#'   future.databricks::databricks_cluster,
+#'   cluster_id = "0123-456789-abcdef",
+#'   volume_dir = "/Volumes/main/default/futures",
+#'   workers = 4
+#' )
+#'
+#' f <- future({
+#'   Sys.sleep(1)
+#'   1 + 1
+#' })
+#' value(f)
+#'
+#' plan(sequential)
+#' }
+#'
 #' @export
 databricks_cluster <- function(..., cluster_id, volume_dir, workers = 2L,
                                envir = parent.frame()) {
