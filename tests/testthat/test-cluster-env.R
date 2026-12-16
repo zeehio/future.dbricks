@@ -101,9 +101,13 @@ test_that("launching a future with a missing package fails early", {
 test_that("db_install_packages installs into a staging library and copies", {
   local_fake_brickster()
   calls <- character()
+  env_output <- sprintf(
+    "R_VERSION\t%s\nFUTURE_VERSION\t%s\n",
+    getRversion(), packageVersion("future")
+  )
   responses <- c(
-    "R_VERSION\t4.6.0\nFUTURE_VERSION\t1.83.0\n",
-    "R_VERSION\t4.6.0\nFUTURE_VERSION\t1.83.0\n",
+    env_output,
+    env_output,
     "INSTALLED\tfoo\t1.0.0\n"
   )
   i <- 0L
@@ -173,9 +177,13 @@ test_that("retry_api retries transient errors and gives up eventually", {
 test_that("db_install_packages backs up packages and writes a manifest", {
   local_fake_brickster()
   calls <- character()
+  env_output <- sprintf(
+    "R_VERSION\t%s\nFUTURE_VERSION\t%s\n",
+    getRversion(), packageVersion("future")
+  )
   responses <- c(
-    "R_VERSION\t4.6.0\nFUTURE_VERSION\t1.83.0\n",
-    "R_VERSION\t4.6.0\nFUTURE_VERSION\t1.83.0\n",
+    env_output,
+    env_output,
     "INSTALLED\tfoo\t1.0.0\n"
   )
   i <- 0L
