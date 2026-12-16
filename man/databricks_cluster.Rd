@@ -10,10 +10,21 @@ databricks_cluster(
   cluster_id,
   volume_dir,
   workers = 2L,
+  lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
+  r_version_policy = c("warning", "error", "ignore"),
+  future_version_policy = c("error", "warning", "ignore"),
   envir = parent.frame()
 )
 
-DatabricksFutureBackend(cluster_id, volume_dir, workers = 2L, ...)
+DatabricksFutureBackend(
+  cluster_id,
+  volume_dir,
+  workers = 2L,
+  lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
+  r_version_policy = c("warning", "error", "ignore"),
+  future_version_policy = c("error", "warning", "ignore"),
+  ...
+)
 }
 \arguments{
 \item{...}{Additional arguments passed to \code{\link[future:FutureBackend]{future::FutureBackend()}}, or
@@ -28,6 +39,20 @@ used to exchange inputs and results with the cluster.}
 
 \item{workers}{Positive integer. Maximum number of concurrent R execution
 contexts on the cluster driver. Defaults to \code{2}.}
+
+\item{lib_dir}{Character scalar or \code{NULL}. Base path in a Unity Catalog
+Volume for the package library. The suffix \code{"-DBR<version>-R<major.minor>"}
+is appended automatically based on the cluster runtime and R version, and
+the resulting directory is added to \code{.libPaths()} in every cluster
+context. Defaults to \code{file.path(volume_dir, "r-libs")}. Set to \code{NULL} to
+use only the cluster's installed libraries.}
+
+\item{r_version_policy}{One of \code{"warning"}, \code{"error"} or \code{"ignore"} when
+local and cluster R major.minor versions differ. Defaults to \code{"warning"}.}
+
+\item{future_version_policy}{One of \code{"error"}, \code{"warning"} or \code{"ignore"}
+when the \pkg{future} package is missing or differs between local and
+cluster. Defaults to \code{"error"}.}
 
 \item{envir}{Environment from which globals are identified. Passed by
 \code{\link[future:plan]{future::plan()}}.}
@@ -53,6 +78,13 @@ the Unity Catalog Volume through the \verb{/Volumes} FUSE mount, and the
 \code{future} package (and any package required by the futures) installed.
 Each execution context is an R process on the cluster driver, so \code{workers}
 controls driver-side parallelism and does not use the cluster worker nodes.
+
+By default, packages are loaded from a versioned directory inside
+\code{volume_dir}, such as \code{"/Volumes/main/default/futures/r-libs-DBR17.3-R4.6"},
+which is added to \code{.libPaths()} in each cluster context. Use
+\code{\link[=db_install_packages]{db_install_packages()}} to install packages there. Before launching the first
+future, the backend checks the local and cluster versions of R and \code{future}
+and verifies that the packages required by the future are available.
 }
 \examples{
 \dontrun{
@@ -61,6 +93,7 @@ plan(
   future.databricks::databricks_cluster,
   cluster_id = "0123-456789-abcdef",
   volume_dir = "/Volumes/main/default/futures",
+  lib_dir = "/Volumes/main/default/futures/r-libs",
   workers = 4
 )
 

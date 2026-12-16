@@ -24,10 +24,6 @@ is_terminal_status <- function(status) {
   !is.null(status) && tolower(status) %in% TERMINAL_STATUSES
 }
 
-r_string_literal <- function(x) {
-  encodeString(x, quote = "\"")
-}
-
 # --- placeholder used by plan() --------------------------------------------
 
 #' Databricks cluster futures
@@ -48,6 +44,13 @@ r_string_literal <- function(x) {
 #' Each execution context is an R process on the cluster driver, so `workers`
 #' controls driver-side parallelism and does not use the cluster worker nodes.
 #'
+#' By default, packages are loaded from a versioned directory inside
+#' `volume_dir`, such as `"/Volumes/main/default/futures/r-libs-DBR17.3-R4.6"`,
+#' which is added to `.libPaths()` in each cluster context. Use
+#' [db_install_packages()] to install packages there. Before launching the first
+#' future, the backend checks the local and cluster versions of R and `future`
+#' and verifies that the packages required by the future are available.
+#'
 #' @param cluster_id Character scalar. The ID of an interactive Databricks
 #'   cluster.
 #' @param volume_dir Character scalar. Path to an existing, writable directory
@@ -55,6 +58,17 @@ r_string_literal <- function(x) {
 #'   used to exchange inputs and results with the cluster.
 #' @param workers Positive integer. Maximum number of concurrent R execution
 #'   contexts on the cluster driver. Defaults to `2`.
+#' @param lib_dir Character scalar or `NULL`. Base path in a Unity Catalog
+#'   Volume for the package library. The suffix `"-DBR<version>-R<major.minor>"`
+#'   is appended automatically based on the cluster runtime and R version, and
+#'   the resulting directory is added to `.libPaths()` in every cluster
+#'   context. Defaults to `file.path(volume_dir, "r-libs")`. Set to `NULL` to
+#'   use only the cluster's installed libraries.
+#' @param r_version_policy One of `"warning"`, `"error"` or `"ignore"` when
+#'   local and cluster R major.minor versions differ. Defaults to `"warning"`.
+#' @param future_version_policy One of `"error"`, `"warning"` or `"ignore"`
+#'   when the \pkg{future} package is missing or differs between local and
+#'   cluster. Defaults to `"error"`.
 #' @param envir Environment from which globals are identified. Passed by
 #'   [future::plan()].
 #' @param ... Additional arguments passed to [future::FutureBackend()], or
@@ -71,6 +85,7 @@ r_string_literal <- function(x) {
 #'   future.databricks::databricks_cluster,
 #'   cluster_id = "0123-456789-abcdef",
 #'   volume_dir = "/Volumes/main/default/futures",
+#'   lib_dir = "/Volumes/main/default/futures/r-libs",
 #'   workers = 4
 #' )
 #'
@@ -84,8 +99,16 @@ r_string_literal <- function(x) {
 #' }
 #'
 #' @export
-databricks_cluster <- function(..., cluster_id, volume_dir, workers = 2L,
-                               envir = parent.frame()) {
+databricks_cluster <- function(
+  ...,
+  cluster_id,
+  volume_dir,
+  workers = 2L,
+  lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
+  r_version_policy = c("warning", "error", "ignore"),
+  future_version_policy = c("error", "warning", "ignore"),
+  envir = parent.frame()
+) {
   stop("INTERNAL ERROR: databricks_cluster() must never be called directly")
 }
 class(databricks_cluster) <- c("databricks_cluster", "multiprocess", "future", "function")
@@ -95,7 +118,15 @@ attr(databricks_cluster, "init") <- TRUE
 
 #' @rdname databricks_cluster
 #' @export
-DatabricksFutureBackend <- function(cluster_id, volume_dir, workers = 2L, ...) {
+DatabricksFutureBackend <- function(
+  cluster_id,
+  volume_dir,
+  workers = 2L,
+  lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
+  r_version_policy = c("warning", "error", "ignore"),
+  future_version_policy = c("error", "warning", "ignore"),
+  ...
+) {
   stopifnot(
     is.character(cluster_id), length(cluster_id) == 1L,
     is.character(volume_dir), length(volume_dir) == 1L
@@ -103,12 +134,23 @@ DatabricksFutureBackend <- function(cluster_id, volume_dir, workers = 2L, ...) {
   if (is.function(workers)) workers <- workers()
   workers <- as.integer(workers)
   stopifnot(length(workers) == 1L, !is.na(workers), workers >= 1L)
+  volume_dir <- sub("/+$", "", volume_dir)
+  if (!is.null(lib_dir)) {
+    lib_dir <- validate_volume_path(lib_dir, "lib_dir")
+  }
+  r_version_policy <- match.arg(r_version_policy)
+  future_version_policy <- match.arg(future_version_policy)
 
   core <- FutureBackend(
     reg = "workers-databricks",
     workers = workers,
     cluster_id = cluster_id,
-    volume_dir = sub("/+$", "", volume_dir),
+    volume_dir = volume_dir,
+    lib_base = lib_dir,
+    r_version_policy = r_version_policy,
+    future_version_policy = future_version_policy,
+    # Cached cluster environment and resolved library path
+    cache = new.env(parent = emptyenv()),
     # Mutable pool of free execution contexts, shared by reference
     ctx_pool = new.env(parent = emptyenv()),
     future.wait.timeout = getOption("future.wait.timeout", 30 * 24 * 60 * 60),
@@ -162,6 +204,88 @@ cleanup_run_dir <- function(run_dir) {
   }
 }
 
+# --- cluster environment -----------------------------------------------------
+
+refresh_backend_packages <- function(backend, packages = character()) {
+  cache <- backend[["cache"]]
+  info <- cache$env_info
+  refreshed <- query_cluster_env(
+    cluster_id = backend[["cluster_id"]],
+    lib_dir = info$lib_dir,
+    packages = packages
+  )
+  info$packages <- refreshed$packages
+  cache$env_info <- info
+  info
+}
+
+ensure_backend_env <- function(backend, future = NULL) {
+  cache <- backend[["cache"]]
+  if (is.null(cache$env_info)) {
+    info <- cluster_library_info(
+      cluster_id = backend[["cluster_id"]],
+      lib_dir_base = backend[["lib_base"]],
+      packages = character()
+    )
+    info$cluster_id <- backend[["cluster_id"]]
+    check <- tryCatch(
+      compare_env_versions(
+        info,
+        packages = character(),
+        r_version_policy = backend[["r_version_policy"]],
+        future_version_policy = backend[["future_version_policy"]]
+      ),
+      error = function(e) {
+        stop(e)
+      }
+    )
+    cache$env_info <- info
+    cache$check <- check
+  }
+  info <- cache$env_info
+  if (is.null(future)) {
+    return(invisible(info))
+  }
+  required <- future_required_packages(future)
+  if (length(required) > 0L) {
+    missing <- required[
+      is.na(info$packages[required]) | !(required %in% names(info$packages))
+    ]
+    if (length(missing) > 0L) {
+      info <- refresh_backend_packages(backend, required)
+      missing <- required[
+        is.na(info$packages[required]) | !(required %in% names(info$packages))
+      ]
+    }
+    if (length(missing) > 0L) {
+      install_hint <- if (is.null(info$lib_dir)) {
+        "Install them as cluster libraries."
+      } else {
+        sprintf(
+          paste0(
+            "Install them with db_install_packages(cluster_id = \"%s\", ",
+            "lib_dir = \"%s\", packages = %s)."
+          ),
+          backend[["cluster_id"]],
+          or_else(info$lib_dir_base, info$lib_dir),
+          r_vector_literal(missing)
+        )
+      }
+      stop(
+        FutureError(
+          sprintf(
+            "Missing R package(s) on the Databricks cluster: %s. %s",
+            paste(missing, collapse = ", "),
+            install_hint
+          ),
+          future = future
+        )
+      )
+    }
+  }
+  invisible(info)
+}
+
 # --- launch -----------------------------------------------------------------
 
 #' @export
@@ -169,8 +293,18 @@ launchFuture.DatabricksFutureBackend <- function(backend, future, ...) {
   if (future[["state"]] != "created") {
     stop(FutureError("A future can only be launched once", future = future))
   }
+  tryCatch(
+    ensure_backend_env(backend, future),
+    error = function(e) {
+      if (inherits(e, "FutureError")) {
+        stop(e)
+      }
+      stop(FutureError(conditionMessage(e), future = future))
+    }
+  )
   data <- import_future("getFutureData")(future, mc.cores = 1L)
   future[["backend"]] <- backend
+  lib_dir <- backend[["cache"]]$env_info$lib_dir
 
   wait_for_worker(backend)
 
@@ -196,12 +330,19 @@ launchFuture.DatabricksFutureBackend <- function(backend, future, ...) {
       brickster::db_volume_write(in_path, local_in, overwrite = TRUE)
 
       ctx <- acquire_context(backend)
+      lib_literal <- if (is.null(lib_dir)) {
+        "NULL"
+      } else {
+        r_string_literal(lib_dir)
+      }
       cmd <- sprintf(
         paste0(
-          "local({ data <- readRDS(%s); res <- future:::evalFuture(data); ",
-          "saveRDS(res, %s); invisible(NULL) })"
+          "local({ lib <- %s; if (!is.null(lib) && dir.exists(lib)) ",
+          ".libPaths(c(lib, .libPaths())); data <- readRDS(%s); ",
+          "res <- future:::evalFuture(data); saveRDS(res, %s); ",
+          "invisible(NULL) })"
         ),
-        r_string_literal(in_path), r_string_literal(out_path)
+        lib_literal, r_string_literal(in_path), r_string_literal(out_path)
       )
       cmd_id <- brickster::db_context_command_run( # VERIFY: return $id
         cluster_id = backend[["cluster_id"]], context_id = ctx,
