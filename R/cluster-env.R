@@ -490,7 +490,7 @@ compare_env_versions <- function(
     } else {
       sprintf(
         paste0(
-          "Install it with db_install_packages(cluster_id = \"%s\", ",
+          "Install it with dbricks_install_packages(cluster_id = \"%s\", ",
           "lib_dir = \"%s\", packages = \"future\")"
         ),
         or_else(info$cluster_id, "<cluster_id>"),
@@ -568,17 +568,17 @@ compare_env_versions <- function(
 #'
 #' @returns An object of class `future_dbricks_env_check` with the resolved
 #'   library path and version comparisons. It has a `print()` method.
-#' @seealso [dbricks_cluster()], [db_install_packages()]
+#' @seealso [dbricks_cluster()], [dbricks_install_packages()]
 #' @examples
 #' \dontrun{
-#' db_check_env(
+#' dbricks_check_env(
 #'   cluster_id = "0123-456789-abcdef",
 #'   lib_dir = "/Volumes/main/default/r-libs",
 #'   packages = c("future", "dplyr")
 #' )
 #' }
 #' @export
-db_check_env <- function(
+dbricks_check_env <- function(
   cluster_id,
   lib_dir = NULL,
   packages = character(),
@@ -822,7 +822,7 @@ parse_install_output <- function(output) {
 #' for CRAN dependencies. Bioconductor packages with compiled code may require
 #' system libraries on the cluster nodes.
 #'
-#' @inheritParams db_check_env
+#' @inheritParams dbricks_check_env
 #' @param lib_dir Character scalar. Base path in a Unity Catalog Volume where
 #'   packages are installed. The version suffix is appended automatically (for
 #'   example, `"-DBR17.3-R4.6"`). A path already ending with the matching
@@ -841,16 +841,16 @@ parse_install_output <- function(output) {
 #'   simple R values that can be embedded in the command.
 #'
 #' @returns A data frame with the installed package names and versions.
-#' @seealso [db_check_env()], [dbricks_cluster()]
+#' @seealso [dbricks_check_env()], [dbricks_cluster()]
 #' @examples
 #' \dontrun{
-#' db_install_packages(
+#' dbricks_install_packages(
 #'   cluster_id = "0123-456789-abcdef",
 #'   lib_dir = "/Volumes/main/default/r-libs",
 #'   packages = c("future", "jsonlite")
 #' )
 #'
-#' db_install_packages(
+#' dbricks_install_packages(
 #'   cluster_id = "0123-456789-abcdef",
 #'   lib_dir = "/Volumes/main/default/r-libs",
 #'   packages = "BiocGenerics",
@@ -858,7 +858,7 @@ parse_install_output <- function(output) {
 #' )
 #' }
 #' @export
-db_install_packages <- function(
+dbricks_install_packages <- function(
   cluster_id,
   lib_dir,
   packages,

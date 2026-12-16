@@ -11,10 +11,10 @@ S3method(resolved,DbricksFuture)
 S3method(result,DbricksFuture)
 S3method(stopWorkers,DbricksFutureBackend)
 export(DbricksFutureBackend)
-export(db_check_env)
-export(db_close)
-export(db_install_packages)
+export(dbricks_check_env)
+export(dbricks_close)
 export(dbricks_cluster)
+export(dbricks_install_packages)
 importFrom(future,
   FutureBackend,
   FutureError,

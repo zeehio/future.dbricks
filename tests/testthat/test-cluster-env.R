@@ -51,7 +51,7 @@ test_that("environment query parsing keeps the first library version", {
   expect_equal(parsed$packages[["future"]], "1.83.0")
 })
 
-test_that("db_check_env reports versions and packages from the cluster", {
+test_that("dbricks_check_env reports versions and packages from the cluster", {
   state <- local_fake_brickster()
   lib_base <- "/Volumes/test/vol/futures/r-libs"
   expected_lib <- paste0(
@@ -60,7 +60,7 @@ test_that("db_check_env reports versions and packages from the cluster", {
     future.dbricks:::r_major_minor(getRversion())
   )
 
-  check <- db_check_env(
+  check <- dbricks_check_env(
     cluster_id = "cluster-test",
     lib_dir = lib_base,
     packages = c("future", "stats")
@@ -78,10 +78,10 @@ test_that("db_check_env reports versions and packages from the cluster", {
   expect_length(state$contexts, 0L)
 })
 
-test_that("db_check_env rejects a library suffix from another runtime", {
+test_that("dbricks_check_env rejects a library suffix from another runtime", {
   state <- local_fake_brickster()
   expect_error(
-    db_check_env(
+    dbricks_check_env(
       cluster_id = "cluster-test",
       lib_dir = "/Volumes/test/vol/futures/r-libs-DBR99.9-R4.5"
     ),
@@ -98,7 +98,7 @@ test_that("launching a future with a missing package fails early", {
   )
 })
 
-test_that("db_install_packages installs into a staging library and copies", {
+test_that("dbricks_install_packages installs into a staging library and copies", {
   local_fake_brickster()
   calls <- character()
   env_output <- sprintf(
@@ -120,7 +120,7 @@ test_that("db_install_packages installs into a staging library and copies", {
     .package = "future.dbricks"
   )
 
-  installed <- db_install_packages(
+  installed <- dbricks_install_packages(
     cluster_id = "cluster-test",
     lib_dir = "/Volumes/test/vol/futures/r-libs",
     packages = "foo",
@@ -174,7 +174,7 @@ test_that("retry_api retries transient errors and gives up eventually", {
   expect_equal(attempts, 3L)
 })
 
-test_that("db_install_packages backs up packages and writes a manifest", {
+test_that("dbricks_install_packages backs up packages and writes a manifest", {
   local_fake_brickster()
   calls <- character()
   env_output <- sprintf(
@@ -196,7 +196,7 @@ test_that("db_install_packages backs up packages and writes a manifest", {
     .package = "future.dbricks"
   )
 
-  db_install_packages(
+  dbricks_install_packages(
     cluster_id = "cluster-test",
     lib_dir = "/Volumes/test/vol/futures/r-libs",
     packages = "foo",
@@ -301,7 +301,7 @@ test_that("polling settings have safe defaults and validate invalid options", {
   expect_equal(backend_bad[["resolved.throttle"]], 0.25)
 })
 
-test_that("db_install_packages supports Bioconductor packages", {
+test_that("dbricks_install_packages supports Bioconductor packages", {
   local_fake_brickster()
   calls <- character()
   env_output <- sprintf(
@@ -323,7 +323,7 @@ test_that("db_install_packages supports Bioconductor packages", {
     .package = "future.dbricks"
   )
 
-  installed <- db_install_packages(
+  installed <- dbricks_install_packages(
     cluster_id = "cluster-test",
     lib_dir = "/Volumes/test/vol/futures/r-libs",
     packages = "BiocGenerics",
@@ -343,9 +343,9 @@ test_that("db_install_packages supports Bioconductor packages", {
   expect_match(install_cmd, "tempfile(\"future-databricks-lib-\")", fixed = TRUE)
 })
 
-test_that("db_install_packages validates bioc", {
+test_that("dbricks_install_packages validates bioc", {
   expect_error(
-    db_install_packages(
+    dbricks_install_packages(
       cluster_id = "cluster-test",
       lib_dir = "/Volumes/test/vol/futures/r-libs",
       packages = "foo",

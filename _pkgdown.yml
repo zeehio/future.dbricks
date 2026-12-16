@@ -9,12 +9,12 @@ reference:
     contents:
       - dbricks_cluster
       - DbricksFutureBackend
-      - db_close
+      - dbricks_close
   - title: Cluster environment and packages
     desc: Check cluster versions and install packages into the volume library.
     contents:
-      - db_check_env
-      - db_install_packages
+      - dbricks_check_env
+      - dbricks_install_packages
 
 articles:
   - title: Articles

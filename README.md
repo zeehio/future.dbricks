@@ -25,7 +25,7 @@ is not involved.
   this before running futures and warns (or stops, depending on
   `r_version_policy`) when they differ.
 - The `future` package (>= 1.83.0) must be available on the cluster with the
-  same version as locally. Use `db_install_packages()` to install it into the
+  same version as locally. Use `dbricks_install_packages()` to install it into the
   volume library, or install it as a cluster library.
 - Databricks credentials available to `{brickster}` (for example,
   `DATABRICKS_HOST` and `DATABRICKS_TOKEN`).
@@ -77,7 +77,7 @@ cluster R version, for example `r-libs-DBR17.3-R4.6` or
 `r-libs-DBR18.x-R4.5`. This prevents mixing packages compiled for incompatible
 environments. If a path already ends in a suffix, it is used as is when it
 matches the cluster; a mismatching suffix is an error. The same resolver is used
-by `dbricks_cluster()`, `db_check_env()`, and `db_install_packages()`.
+by `dbricks_cluster()`, `dbricks_check_env()`, and `dbricks_install_packages()`.
 
 Packages are compiled in a temporary directory on the cluster driver (the Unity
 Catalog Volume FUSE mount does not support the append operations used during
@@ -91,7 +91,7 @@ the volume library it does not need to be re-downloaded.
 ```r
 lib_dir <- "/Volumes/main/default/futures/r-libs"
 
-db_install_packages(
+dbricks_install_packages(
   cluster_id = "0123-456789-abcdef",
   lib_dir = lib_dir,
   packages = c("future", "jsonlite"),
@@ -108,7 +108,7 @@ CRAN repository for CRAN dependencies. Extra arguments in `...` are forwarded
 to `BiocManager::install()` (for example `version = "..."`).
 
 ```r
-db_install_packages(
+dbricks_install_packages(
   cluster_id = "0123-456789-abcdef",
   lib_dir = lib_dir,
   packages = "BiocGenerics",
@@ -123,14 +123,14 @@ cluster nodes; install those through cluster configuration or init scripts.
 ### Checking the environment
 
 ```r
-db_check_env(
+dbricks_check_env(
   cluster_id = "0123-456789-abcdef",
   lib_dir = lib_dir,
   packages = c("future", "jsonlite", "BiocGenerics")
 )
 ```
 
-`db_check_env()` reports the local and cluster versions of R and `future`, the
+`dbricks_check_env()` reports the local and cluster versions of R and `future`, the
 resolved library path, and the availability of requested packages. The same
 version checks run automatically before the first future is launched.
 `r_version_policy` and `future_version_policy` control whether mismatches warn,
@@ -166,7 +166,7 @@ before `value()` returns. The worker writes them through a shared inbox
 directory `.future-dbricks-conditions-*` inside `volume_dir`; the client
 collects, signals, and removes them during polling. This is enabled by default;
 set `immediate_conditions = FALSE` to disable it and avoid the extra volume
-listing calls. The inbox is removed by `plan(sequential)`/`db_close()`, and
+listing calls. The inbox is removed by `plan(sequential)`/`dbricks_close()`, and
 pending files for a future are removed when it is cancelled or times out.
 
 ```r
@@ -204,7 +204,7 @@ configurable:
 Invalid values fall back to the defaults with a warning. `cancel(f)` releases
 the worker and context for both `interrupt = TRUE` and `interrupt = FALSE`.
 Dead execution contexts are detected when reused and replaced. `future`
-timeout, cancellation, and `db_close()` all release the associated contexts and
+timeout, cancellation, and `dbricks_close()` all release the associated contexts and
 clean up temporary volume files.
 
 ## Lifecycle and cleanup
@@ -214,7 +214,7 @@ Execution contexts are pooled and reused between futures. Destroy them with
 
 ```r
 backend <- future::plan("backend")
-db_close(backend)
+dbricks_close(backend)
 ```
 
 The backend also registers a finalizer to destroy its contexts on exit.

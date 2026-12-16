@@ -89,7 +89,7 @@ controls driver-side parallelism and does not use the cluster worker nodes.
 By default, packages are loaded from a versioned directory inside
 \code{volume_dir}, such as \code{"/Volumes/main/default/futures/r-libs-DBR17.3-R4.6"},
 which is added to \code{.libPaths()} in each cluster context. Use
-\code{\link[=db_install_packages]{db_install_packages()}} to install packages there. Before launching the first
+\code{\link[=dbricks_install_packages]{dbricks_install_packages()}} to install packages there. Before launching the first
 future, the backend checks the local and cluster versions of R and \code{future}
 and verifies that the packages required by the future are available.
 

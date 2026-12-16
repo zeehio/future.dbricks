@@ -118,7 +118,7 @@ poll_sleep_seconds <- function(backend, i) {
 #' By default, packages are loaded from a versioned directory inside
 #' `volume_dir`, such as `"/Volumes/main/default/futures/r-libs-DBR17.3-R4.6"`,
 #' which is added to `.libPaths()` in each cluster context. Use
-#' [db_install_packages()] to install packages there. Before launching the first
+#' [dbricks_install_packages()] to install packages there. Before launching the first
 #' future, the backend checks the local and cluster versions of R and `future`
 #' and verifies that the packages required by the future are available.
 #'
@@ -326,10 +326,10 @@ finalize_backend <- function(e) {
 #' @examples
 #' \dontrun{
 #' backend <- future::plan("backend")
-#' db_close(backend)
+#' dbricks_close(backend)
 #' }
 #' @export
-db_close <- function(backend = NULL) {
+dbricks_close <- function(backend = NULL) {
   if (is.null(backend)) {
     backend <- future::plan("backend")
   }
@@ -514,7 +514,7 @@ ensure_backend_env <- function(backend, future = NULL) {
       } else {
         sprintf(
           paste0(
-            "Install them with db_install_packages(cluster_id = \"%s\", ",
+            "Install them with dbricks_install_packages(cluster_id = \"%s\", ",
             "lib_dir = \"%s\", packages = %s)."
           ),
           backend[["cluster_id"]],
