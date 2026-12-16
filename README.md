@@ -119,6 +119,13 @@ temporary subdirectory in it that is removed after the result is collected;
 make sure the volume has appropriate access controls because payloads and
 results pass through it as RDS files.
 
+Execution contexts are destroyed by `plan(sequential)` or explicitly with
+`db_close(backend)`. The backend checks that the cluster is running and that
+`volume_dir` is writable, replaces dead execution contexts, cleans up remote
+commands and run directories on timeout or cancellation, and retries
+transient Databricks API errors without re-running a future that may have
+started.
+
 ## Status
 
 This package is an early prototype. The backend API is modelled on

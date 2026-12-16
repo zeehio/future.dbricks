@@ -161,21 +161,95 @@ DatabricksFutureBackend <- function(
   core[["ctx_pool"]][["free"]] <- character(0)
   core[["ctx_pool"]][["all"]] <- character(0)
   core[["futureClasses"]] <- c("DatabricksFuture", core[["futureClasses"]])
-  structure(core, class = c(
+  backend <- structure(core, class = c(
     "DatabricksFutureBackend", "MultiprocessFutureBackend",
     "FutureBackend", class(core)
   ))
+  reg.finalizer(backend, finalize_backend, onexit = TRUE)
+  backend
 }
 attr(databricks_cluster, "factory") <- DatabricksFutureBackend
 
+finalize_backend <- function(e) {
+  try(
+    {
+      pool <- e[["ctx_pool"]]
+      if (is.null(pool)) {
+        return(invisible(NULL))
+      }
+      for (id in pool$all) {
+        try(
+          brickster::db_context_destroy(e[["cluster_id"]], id),
+          silent = TRUE
+        )
+      }
+      pool$all <- character(0)
+      pool$free <- character(0)
+    },
+    silent = TRUE
+  )
+  invisible(NULL)
+}
+
+#' Close a Databricks future backend
+#'
+#' Cancel active futures and destroy all execution contexts created by a
+#' Databricks future backend.
+#'
+#' @param backend A `DatabricksFutureBackend` object. Defaults to the backend
+#'   of the current [future::plan()].
+#'
+#' @returns Invisibly returns `backend`.
+#' @seealso [databricks_cluster()], [future::stopWorkers()]
+#' @examples
+#' \dontrun{
+#' backend <- future::plan("backend")
+#' db_close(backend)
+#' }
+#' @export
+db_close <- function(backend = NULL) {
+  if (is.null(backend)) {
+    backend <- future::plan("backend")
+  }
+  if (!inherits(backend, "DatabricksFutureBackend")) {
+    stop("`backend` must be a DatabricksFutureBackend object.", call. = FALSE)
+  }
+  future::stopWorkers(backend)
+  invisible(backend)
+}
+
 # --- execution context pool -------------------------------------------------
+
+context_is_alive <- function(backend, id) {
+  status <- tryCatch(
+    retry_api(
+      brickster::db_context_status,
+      cluster_id = backend[["cluster_id"]],
+      context_id = id
+    ),
+    error = function(e) NULL
+  )
+  if (is.null(status)) {
+    return(FALSE)
+  }
+  state <- status$status
+  if (is.null(state)) {
+    return(TRUE)
+  }
+  !tolower(state) %in% c(
+    "error", "terminated", "closed", "not_found", "killed", "dead"
+  )
+}
 
 acquire_context <- function(backend) {
   pool <- backend[["ctx_pool"]]
-  if (length(pool$free) > 0L) {
+  while (length(pool$free) > 0L) {
     id <- pool$free[1L]
     pool$free <- pool$free[-1L]
-    return(id)
+    if (isTRUE(context_is_alive(backend, id))) {
+      return(id)
+    }
+    drop_context(backend, id)
   }
   id <- brickster::db_context_create( # VERIFY: args/return
     cluster_id = backend[["cluster_id"]], language = "r"
@@ -204,6 +278,46 @@ cleanup_run_dir <- function(run_dir) {
   }
 }
 
+abort_remote_future <- function(
+  future,
+  backend,
+  status = "Cancelled",
+  cause = NULL
+) {
+  db <- future[["db"]]
+  if (is.null(db) || isTRUE(db$terminal)) {
+    return(invisible(FALSE))
+  }
+  try(
+    retry_api(
+      brickster::db_context_command_cancel,
+      cluster_id = backend[["cluster_id"]],
+      context_id = db$context_id,
+      command_id = db$command_id
+    ),
+    silent = TRUE
+  )
+  try(
+    retry_api(
+      brickster::db_context_destroy,
+      backend[["cluster_id"]],
+      db$context_id
+    ),
+    silent = TRUE
+  )
+  drop_context(backend, db$context_id)
+  db$terminal <- TRUE
+  db$status <- status
+  db$cause <- cause
+  future[["db"]] <- db
+  cleanup_run_dir(db$run_dir)
+  reg <- backend[["reg"]]
+  if (registry(reg, action = "contains", future = future)) {
+    registry(reg, action = "remove", future = future)
+  }
+  invisible(TRUE)
+}
+
 # --- cluster environment -----------------------------------------------------
 
 refresh_backend_packages <- function(backend, packages = character()) {
@@ -221,6 +335,10 @@ refresh_backend_packages <- function(backend, packages = character()) {
 
 ensure_backend_env <- function(backend, future = NULL) {
   cache <- backend[["cache"]]
+  if (!isTRUE(cache$volume_checked)) {
+    check_volume_dir(backend[["volume_dir"]])
+    cache$volume_checked <- TRUE
+  }
   if (is.null(cache$env_info)) {
     info <- cluster_library_info(
       cluster_id = backend[["cluster_id"]],
@@ -282,6 +400,34 @@ ensure_backend_env <- function(backend, future = NULL) {
         )
       )
     }
+    present <- setdiff(required, missing)
+    if (length(present) > 0L) {
+      warned <- or_else(cache$warned_packages, character())
+      policy <- getOption(
+        "future.databricks.package_version_policy",
+        "warning"
+      )
+      policy <- match.arg(policy, c("warning", "error", "ignore"))
+      for (pkg in setdiff(present, warned)) {
+        local_version <- local_package_version(pkg)
+        cluster_version <- unname(info$packages[pkg])
+        if (
+          !is.na(local_version) &&
+            !is.na(cluster_version) &&
+            !identical(local_version, cluster_version)
+        ) {
+          cache$warned_packages <- c(warned, pkg)
+          warned <- cache$warned_packages
+          apply_version_policy(
+            policy,
+            sprintf(
+              "Package '%s' local version %s differs from cluster version %s.",
+              pkg, local_version, cluster_version
+            )
+          )
+        }
+      }
+    }
   }
   invisible(info)
 }
@@ -293,6 +439,7 @@ launchFuture.DatabricksFutureBackend <- function(backend, future, ...) {
   if (future[["state"]] != "created") {
     stop(FutureError("A future can only be launched once", future = future))
   }
+  import_future("assertOwner")(future)
   tryCatch(
     ensure_backend_env(backend, future),
     error = function(e) {
@@ -323,11 +470,15 @@ launchFuture.DatabricksFutureBackend <- function(backend, future, ...) {
       in_path <- file.path(run_dir, "input.rds")
       out_path <- file.path(run_dir, "output.rds")
 
-      brickster::db_volume_dir_create(run_dir) # VERIFY
+      retry_api(brickster::db_volume_dir_create, run_dir) # VERIFY
       local_in <- tempfile(fileext = ".rds")
       on.exit(unlink(local_in), add = TRUE)
       saveRDS(data, local_in)
-      brickster::db_volume_write(in_path, local_in, overwrite = TRUE)
+      retry_api(
+        brickster::db_volume_write,
+        in_path, local_in,
+        overwrite = TRUE
+      )
 
       ctx <- acquire_context(backend)
       lib_literal <- if (is.null(lib_dir)) {
@@ -411,7 +562,8 @@ refresh_status <- function(future) {
     return(db$status)
   }
   backend <- future[["backend"]]
-  st <- brickster::db_context_command_status( # VERIFY: arg order, fields
+  st <- retry_api(
+    brickster::db_context_command_status, # VERIFY: arg order, fields
     cluster_id = backend[["cluster_id"]],
     context_id = db$context_id,
     command_id = db$command_id
@@ -451,6 +603,19 @@ resolved.DatabricksFuture <- function(x, .signalEarly = TRUE, ...) {
 }
 
 #' @export
+cancel.DatabricksFuture <- function(x, interrupt = TRUE, ...) {
+  x <- NextMethod()
+  backend <- x[["backend"]]
+  if (!is.null(backend)) {
+    try(
+      abort_remote_future(x, backend, status = "Cancelled"),
+      silent = TRUE
+    )
+  }
+  x
+}
+
+#' @export
 result.DatabricksFuture <- function(future, ...) {
   res <- future[["result"]]
   if (!is.null(res)) {
@@ -458,6 +623,13 @@ result.DatabricksFuture <- function(future, ...) {
     return(res)
   }
   if (identical(future[["state"]], "canceled")) {
+    backend <- future[["backend"]]
+    if (!is.null(backend)) {
+      try(
+        abort_remote_future(future, backend, status = "Cancelled"),
+        silent = TRUE
+      )
+    }
     err <- import_future("canceledFutureError")(future)
     stop(err)
   }
@@ -478,7 +650,21 @@ result.DatabricksFuture <- function(future, ...) {
   i <- 1L
   while (!is_terminal_status(refresh_status(future))) {
     if (Sys.time() > t_end) {
-      stop(FutureError("Timed out waiting for Databricks command", future = future))
+      err <- FutureError(
+        "Timed out waiting for Databricks command",
+        future = future
+      )
+      future[["result"]] <- err
+      future[["state"]] <- "failed"
+      try(
+        abort_remote_future(
+          future, backend,
+          status = "Timed Out",
+          cause = conditionMessage(err)
+        ),
+        silent = TRUE
+      )
+      stop(err)
     }
     Sys.sleep(min(delta * alpha^(i - 1L), 5))
     i <- i + 1L
@@ -501,7 +687,11 @@ result.DatabricksFuture <- function(future, ...) {
 
   local_out <- tempfile(fileext = ".rds")
   on.exit(unlink(local_out), add = TRUE)
-  brickster::db_volume_read(db$out_path, destination = local_out) # VERIFY
+  retry_api(
+    brickster::db_volume_read, # VERIFY
+    db$out_path,
+    destination = local_out
+  )
   res <- readRDS(local_out)
   if (!inherits(res, "FutureResult")) {
     ex <- UnexpectedFutureResultError(future)
@@ -534,26 +724,7 @@ interruptFuture.DatabricksFutureBackend <- function(backend, future, ...) {
   if (!isTRUE(backend[["interrupts"]])) {
     return(future)
   }
-  db <- future[["db"]]
-  if (!is.null(db) && !isTRUE(db$terminal)) {
-    try(brickster::db_context_command_cancel( # VERIFY
-      cluster_id = backend[["cluster_id"]],
-      context_id = db$context_id, command_id = db$command_id
-    ), silent = TRUE)
-    try(
-      brickster::db_context_destroy(backend[["cluster_id"]], db$context_id),
-      silent = TRUE
-    )
-    drop_context(backend, db$context_id)
-    db$terminal <- TRUE
-    db$status <- "Cancelled"
-    future[["db"]] <- db
-    cleanup_run_dir(db$run_dir)
-    reg <- backend[["reg"]]
-    if (registry(reg, action = "contains", future = future)) {
-      registry(reg, action = "remove", future = future)
-    }
-  }
+  abort_remote_future(future, backend, status = "Cancelled")
   future[["state"]] <- "interrupted"
   future
 }
@@ -573,7 +744,13 @@ stopWorkers.DatabricksFutureBackend <- function(backend, ...) {
   # Destroy all execution contexts we created
   pool <- backend[["ctx_pool"]]
   for (id in pool$all) {
-    try(brickster::db_context_destroy(backend[["cluster_id"]], id), silent = TRUE) # VERIFY
+    try(
+      retry_api(
+        brickster::db_context_destroy,
+        backend[["cluster_id"]], id
+      ), # VERIFY
+      silent = TRUE
+    )
   }
   pool$all <- character(0)
   pool$free <- character(0)
