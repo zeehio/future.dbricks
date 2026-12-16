@@ -134,7 +134,7 @@ db_check_env(
 
 The automatic checks before a future use the same rules: missing packages fail
 with an install hint, package version differences produce a warning (see
-`future.databricks.package_version_policy`), and `future`/R version checks are
+`future.dbricks.package_version_policy`), and `future`/R version checks are
 controlled by `future_version_policy` and `r_version_policy`.
 
 ## Parallel maps with furrr

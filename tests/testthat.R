@@ -7,6 +7,6 @@
 # * https://testthat.r-lib.org/articles/special-files.html
 
 library(testthat)
-library(future.databricks)
+library(future.dbricks)
 
-test_check("future.databricks")
+test_check("future.dbricks")
