@@ -16,7 +16,9 @@ Imports: brickster, future (>= 1.83.0), utils
 Suggests: 
     furrr,
     future.apply,
+    future.tests (>= 1.0.0),
     knitr,
+    progressr,
     promises,
     rmarkdown,
     shiny,

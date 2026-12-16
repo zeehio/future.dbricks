@@ -121,9 +121,9 @@ check_volume_dir <- function(volume_dir) {
   probe <- file.path(
     volume_dir,
     paste0(
-      ".future-databricks-probe-",
+      ".future-dbricks-probe-",
       Sys.getpid(), "-",
-      paste(sample(c(letters, 0:9), 8, replace = TRUE), collapse = "")
+      gsub("\\.", "", format(Sys.time(), "%Y%m%d%H%M%OS6"))
     )
   )
   write_error <- tryCatch(

@@ -114,3 +114,44 @@ test_that("stopWorkers removes the shared inbox directory", {
   future::plan(future::sequential)
   expect_false(dir.exists(file.path(state$vol_root, inbox_dirs)))
 })
+
+test_that("immediate conditions emitted in a future are relayed end to end", {
+  state <- fake_databricks_plan(workers = 1L, polls = 1L)
+  f <- future({
+    message(structure(
+      list(message = "progress from fake\n", call = NULL),
+      class = c("immediateCondition", "message", "condition")
+    ))
+    42
+  })
+  expect_message(v <- future::value(f), "progress from fake")
+  expect_equal(v, 42)
+  expect_length(f$result$conditions, 1L)
+  expect_length(fake_volume_files(state), 0L)
+})
+
+test_that("cancelling a future removes its pending condition files", {
+  state <- fake_databricks_plan(workers = 1L, polls = 1L)
+  f0 <- future(1 + 1)
+  expect_equal(future::value(f0), 2)
+  state$polls <- 100L
+
+  f <- future(1 + 1)
+  backend <- future::plan("backend")
+  inbox_dir <- backend[["inbox_dir"]]
+  inbox_local <- paste0(
+    state$vol_root,
+    substring(inbox_dir, nchar(state$volume_dir) + 1L)
+  )
+  dir.create(inbox_local, recursive = TRUE, showWarnings = FALSE)
+  cond_file <- file.path(
+    inbox_local,
+    paste0(f[[".dbricks_future_id"]], "-pending.rds")
+  )
+  saveRDS(list(time = Sys.time(), condition = simpleCondition("pending")), cond_file)
+  expect_true(file.exists(cond_file))
+
+  f <- future::cancel(f, interrupt = TRUE)
+  expect_false(file.exists(cond_file))
+  expect_error(future::value(f), class = "FutureCanceledError")
+})

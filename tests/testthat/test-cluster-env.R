@@ -227,6 +227,12 @@ test_that("polling settings have safe defaults and validate invalid options", {
   expect_equal(backend[["future.wait.alpha"]], 1.5)
   expect_equal(backend[["future.wait.max.interval"]], 5)
   expect_equal(backend[["resolved.throttle"]], 0.25)
+  expect_equal(backend[["timeout"]], backend[["future.wait.timeout"]])
+  expect_equal(backend[["wait.timeout"]], backend[["timeout"]])
+  expect_equal(backend[["delta"]], 0.25)
+  expect_equal(backend[["alpha"]], 1.5)
+  expect_equal(backend[["wait.interval"]], 0.25)
+  expect_equal(backend[["wait.alpha"]], 1.5)
   expect_equal(future.dbricks:::poll_sleep_seconds(backend, 1L), 0.25)
   expect_equal(future.dbricks:::poll_sleep_seconds(backend, 20L), 5)
 

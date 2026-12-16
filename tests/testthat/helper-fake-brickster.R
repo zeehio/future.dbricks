@@ -49,6 +49,41 @@ fake_map_path <- function(state, path) {
   stop("Path is outside the fake volume: ", path)
 }
 
+fake_rewrite_future_data_paths <- function(state, command) {
+  match <- regmatches(
+    command,
+    regexec('readRDS\\("([^"]+)"\\)', command)
+  )[[1L]]
+  if (length(match) < 2L || !file.exists(match[2L])) {
+    return(invisible(FALSE))
+  }
+  data <- readRDS(match[2L])
+  handlers <- data$capture$immediateConditionHandlers
+  if (length(handlers) == 0L) {
+    return(invisible(FALSE))
+  }
+  changed <- FALSE
+  for (handler in handlers) {
+    env <- environment(handler)
+    inbox_dir <- env$inbox_dir
+    if (
+      is.character(inbox_dir) &&
+        length(inbox_dir) == 1L &&
+        startsWith(inbox_dir, state$volume_dir)
+    ) {
+      env$inbox_dir <- paste0(
+        state$vol_root,
+        substring(inbox_dir, nchar(state$volume_dir) + 1L)
+      )
+      changed <- TRUE
+    }
+  }
+  if (changed) {
+    saveRDS(data, match[2L])
+  }
+  invisible(changed)
+}
+
 fake_brickster_mocks <- function(state) {
   list(
     db_cluster_get = function(cluster_id, ...) {
@@ -135,6 +170,9 @@ fake_brickster_mocks <- function(state) {
             cmd$command,
             fixed = TRUE
           )
+          if (grepl("future:::evalFuture", cmd$command, fixed = TRUE)) {
+            fake_rewrite_future_data_paths(state, local_cmd)
+          }
           result <- tryCatch(
             {
               output <- utils::capture.output(

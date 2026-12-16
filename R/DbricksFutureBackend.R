@@ -233,11 +233,12 @@ DbricksFutureBackend <- function(
   }
   poll <- resolve_poll_settings()
   throttle <- resolve_throttle_setting()
+  timeout_value <- getOption("future.wait.timeout", 30 * 24 * 60 * 60)
   inbox_dir <- NULL
   if (isTRUE(immediate_conditions)) {
     inbox_id <- paste0(
-      format(Sys.time(), "%Y%m%d%H%M%S"), "-",
-      paste(sample(c(letters, 0:9), 10L, replace = TRUE), collapse = "")
+      gsub("\\.", "", format(Sys.time(), "%Y%m%d%H%M%OS6")), "-",
+      Sys.getpid()
     )
     inbox_dir <- file.path(
       volume_dir,
@@ -260,7 +261,13 @@ DbricksFutureBackend <- function(
     cache = new.env(parent = emptyenv()),
     # Mutable pool of free execution contexts, shared by reference
     ctx_pool = new.env(parent = emptyenv()),
-    future.wait.timeout = getOption("future.wait.timeout", 30 * 24 * 60 * 60),
+    timeout = timeout_value,
+    delta = poll$interval,
+    alpha = poll$alpha,
+    wait.timeout = timeout_value,
+    wait.interval = poll$interval,
+    wait.alpha = poll$alpha,
+    future.wait.timeout = timeout_value,
     future.wait.interval = poll$interval,
     future.wait.alpha = poll$alpha,
     future.wait.max.interval = poll$max_interval,
@@ -425,6 +432,7 @@ abort_remote_future <- function(
   db$status <- status
   db$cause <- cause
   future[["db"]] <- db
+  cleanup_future_conditions(future)
   cleanup_run_dir(db$run_dir)
   reg <- backend[["reg"]]
   if (registry(reg, action = "contains", future = future)) {
@@ -574,9 +582,12 @@ launchFuture.DbricksFutureBackend <- function(backend, future, ...) {
       stop(FutureError(conditionMessage(e), future = future))
     }
   )
+  cache <- backend[["cache"]]
+  run_counter <- or_else(cache$run_counter, 0L) + 1L
+  cache$run_counter <- run_counter
   run_id <- paste0(
-    "fut-", format(Sys.time(), "%Y%m%d%H%M%S"), "-",
-    paste(sample(c(letters, 0:9), 8L, replace = TRUE), collapse = "")
+    "fut-", gsub("\\.", "", format(Sys.time(), "%Y%m%d%H%M%OS6")), "-",
+    Sys.getpid(), "-", run_counter
   )
   future[[".dbricks_future_id"]] <- run_id
   future[[".dbricks_inbox_dir"]] <- backend[["inbox_dir"]]

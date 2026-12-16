@@ -184,3 +184,29 @@ poll_immediate_conditions <- function(future) {
   )
   invisible(TRUE)
 }
+
+cleanup_future_conditions <- function(future) {
+  inbox_dir <- future[[".dbricks_inbox_dir"]]
+  future_id <- future[[".dbricks_future_id"]]
+  if (is.null(inbox_dir) || is.null(future_id)) {
+    return(invisible(FALSE))
+  }
+  contents <- list_inbox_safely(inbox_dir)
+  if (length(contents) == 0L) {
+    return(invisible(FALSE))
+  }
+  paths <- vapply(
+    contents,
+    function(item) or_else(item$path, ""),
+    character(1)
+  )
+  prefix <- paste0(future_id, "-")
+  matches <- paths[startsWith(basename(paths), prefix)]
+  if (length(matches) == 0L) {
+    return(invisible(FALSE))
+  }
+  for (path in matches) {
+    try(retry_api(brickster::db_volume_delete, path), silent = TRUE)
+  }
+  invisible(TRUE)
+}
