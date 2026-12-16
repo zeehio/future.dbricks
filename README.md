@@ -130,6 +130,15 @@ commands and run directories on timeout or cancellation, and retries
 transient Databricks API errors without re-running a future that may have
 started.
 
+Conditions that inherit from `"immediateCondition"` (for example progress
+messages) are relayed while the future is still running through a shared inbox
+directory in the volume. This is enabled by default; pass
+`immediate_conditions = FALSE` to disable it. Command status polling starts at
+0.25 seconds and backs off by a factor of 1.5 up to 5 seconds, configurable with
+`options(future.dbricks.wait.interval = ...)`,
+`future.dbricks.wait.alpha`, `future.dbricks.wait.max.interval`, and
+`future.dbricks.resolved.throttle` for repeated `resolved()` calls.
+
 ## Status
 
 This package is an early prototype. The backend API is modelled on

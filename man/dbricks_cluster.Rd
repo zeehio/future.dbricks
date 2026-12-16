@@ -13,6 +13,7 @@ dbricks_cluster(
   lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
   r_version_policy = c("warning", "error", "ignore"),
   future_version_policy = c("error", "warning", "ignore"),
+  immediate_conditions = TRUE,
   envir = parent.frame()
 )
 
@@ -23,6 +24,7 @@ DbricksFutureBackend(
   lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
   r_version_policy = c("warning", "error", "ignore"),
   future_version_policy = c("error", "warning", "ignore"),
+  immediate_conditions = TRUE,
   ...
 )
 }
@@ -53,6 +55,11 @@ local and cluster R major.minor versions differ. Defaults to \code{"warning"}.}
 \item{future_version_policy}{One of \code{"error"}, \code{"warning"} or \code{"ignore"}
 when the \pkg{future} package is missing or differs between local and
 cluster. Defaults to \code{"error"}.}
+
+\item{immediate_conditions}{Logical scalar. If \code{TRUE} (the default), relay
+\code{"immediateCondition"} conditions while futures are running through a
+shared inbox directory in the Unity Catalog Volume. Set to \code{FALSE} to avoid
+the extra volume listing during polling.}
 
 \item{envir}{Environment from which globals are identified. Passed by
 \code{\link[future:plan]{future::plan()}}.}
@@ -85,6 +92,13 @@ which is added to \code{.libPaths()} in each cluster context. Use
 \code{\link[=db_install_packages]{db_install_packages()}} to install packages there. Before launching the first
 future, the backend checks the local and cluster versions of R and \code{future}
 and verifies that the packages required by the future are available.
+
+Conditions that inherit from \code{"immediateCondition"} are relayed while the
+future is still running through a shared inbox directory in the volume. By
+default the backend polls command status using an initial interval of 0.25
+seconds, multiplying by 1.5 up to 5 seconds; see the \verb{future.dbricks.wait.*}
+options. Repeated calls to \code{\link[future:resolved]{future::resolved()}} within 0.25 seconds use the
+cached non-terminal status (\code{future.dbricks.resolved.throttle}).
 }
 \examples{
 \dontrun{

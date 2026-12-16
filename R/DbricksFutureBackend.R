@@ -24,6 +24,77 @@ is_terminal_status <- function(status) {
   !is.null(status) && tolower(status) %in% TERMINAL_STATUSES
 }
 
+resolve_poll_settings <- function() {
+  fallback_interval <- 0.25
+  fallback_alpha <- 1.5
+  fallback_max <- 5
+  check_value <- function(x, name, fallback, threshold, strict) {
+    valid <- is.numeric(x) &&
+      length(x) == 1L &&
+      !is.na(x) &&
+      is.finite(x) &&
+      if (strict) x > threshold else x >= threshold
+    if (!valid) {
+      warning(
+        sprintf("Invalid %s; using default %s.", name, fallback),
+        call. = FALSE
+      )
+      return(fallback)
+    }
+    as.numeric(x)
+  }
+  interval <- getOption(
+    "future.dbricks.wait.interval",
+    getOption("future.wait.interval", fallback_interval)
+  )
+  alpha <- getOption(
+    "future.dbricks.wait.alpha",
+    getOption("future.wait.alpha", fallback_alpha)
+  )
+  max_interval <- getOption(
+    "future.dbricks.wait.max.interval",
+    fallback_max
+  )
+  interval <- check_value(
+    interval, "future.dbricks.wait.interval", fallback_interval, 0, TRUE
+  )
+  alpha <- check_value(
+    alpha, "future.dbricks.wait.alpha", fallback_alpha, 1, FALSE
+  )
+  max_interval <- check_value(
+    max_interval, "future.dbricks.wait.max.interval", fallback_max, 0, TRUE
+  )
+  if (max_interval < interval) {
+    max_interval <- interval
+  }
+  list(interval = interval, alpha = alpha, max_interval = max_interval)
+}
+
+resolve_throttle_setting <- function() {
+  throttle <- getOption("future.dbricks.resolved.throttle", 0.25)
+  if (
+    !is.numeric(throttle) ||
+      length(throttle) != 1L ||
+      is.na(throttle) ||
+      !is.finite(throttle) ||
+      throttle < 0
+  ) {
+    warning(
+      "Invalid future.dbricks.resolved.throttle; using default 0.25.",
+      call. = FALSE
+    )
+    return(0.25)
+  }
+  as.numeric(throttle)
+}
+
+poll_sleep_seconds <- function(backend, i) {
+  min(
+    backend[["future.wait.interval"]] * backend[["future.wait.alpha"]]^(i - 1L),
+    backend[["future.wait.max.interval"]]
+  )
+}
+
 # --- placeholder used by plan() --------------------------------------------
 
 #' dbricks cluster futures
@@ -51,6 +122,13 @@ is_terminal_status <- function(status) {
 #' future, the backend checks the local and cluster versions of R and `future`
 #' and verifies that the packages required by the future are available.
 #'
+#' Conditions that inherit from `"immediateCondition"` are relayed while the
+#' future is still running through a shared inbox directory in the volume. By
+#' default the backend polls command status using an initial interval of 0.25
+#' seconds, multiplying by 1.5 up to 5 seconds; see the `future.dbricks.wait.*`
+#' options. Repeated calls to [future::resolved()] within 0.25 seconds use the
+#' cached non-terminal status (`future.dbricks.resolved.throttle`).
+#'
 #' @param cluster_id Character scalar. The ID of an interactive Databricks
 #'   cluster.
 #' @param volume_dir Character scalar. Path to an existing, writable directory
@@ -69,6 +147,10 @@ is_terminal_status <- function(status) {
 #' @param future_version_policy One of `"error"`, `"warning"` or `"ignore"`
 #'   when the \pkg{future} package is missing or differs between local and
 #'   cluster. Defaults to `"error"`.
+#' @param immediate_conditions Logical scalar. If `TRUE` (the default), relay
+#'   `"immediateCondition"` conditions while futures are running through a
+#'   shared inbox directory in the Unity Catalog Volume. Set to `FALSE` to avoid
+#'   the extra volume listing during polling.
 #' @param envir Environment from which globals are identified. Passed by
 #'   [future::plan()].
 #' @param ... Additional arguments passed to [future::FutureBackend()], or
@@ -107,6 +189,7 @@ dbricks_cluster <- function(
   lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
   r_version_policy = c("warning", "error", "ignore"),
   future_version_policy = c("error", "warning", "ignore"),
+  immediate_conditions = TRUE,
   envir = parent.frame()
 ) {
   stop("INTERNAL ERROR: dbricks_cluster() must never be called directly")
@@ -125,6 +208,7 @@ DbricksFutureBackend <- function(
   lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
   r_version_policy = c("warning", "error", "ignore"),
   future_version_policy = c("error", "warning", "ignore"),
+  immediate_conditions = TRUE,
   ...
 ) {
   stopifnot(
@@ -140,6 +224,26 @@ DbricksFutureBackend <- function(
   }
   r_version_policy <- match.arg(r_version_policy)
   future_version_policy <- match.arg(future_version_policy)
+  if (
+    !is.logical(immediate_conditions) ||
+      length(immediate_conditions) != 1L ||
+      is.na(immediate_conditions)
+  ) {
+    stop("`immediate_conditions` must be TRUE or FALSE.", call. = FALSE)
+  }
+  poll <- resolve_poll_settings()
+  throttle <- resolve_throttle_setting()
+  inbox_dir <- NULL
+  if (isTRUE(immediate_conditions)) {
+    inbox_id <- paste0(
+      format(Sys.time(), "%Y%m%d%H%M%S"), "-",
+      paste(sample(c(letters, 0:9), 10L, replace = TRUE), collapse = "")
+    )
+    inbox_dir <- file.path(
+      volume_dir,
+      paste0(".future-dbricks-conditions-", inbox_id)
+    )
+  }
 
   core <- FutureBackend(
     reg = "workers-databricks",
@@ -149,13 +253,17 @@ DbricksFutureBackend <- function(
     lib_base = lib_dir,
     r_version_policy = r_version_policy,
     future_version_policy = future_version_policy,
+    immediate_conditions = immediate_conditions,
+    inbox_dir = inbox_dir,
+    resolved.throttle = throttle,
     # Cached cluster environment and resolved library path
     cache = new.env(parent = emptyenv()),
     # Mutable pool of free execution contexts, shared by reference
     ctx_pool = new.env(parent = emptyenv()),
     future.wait.timeout = getOption("future.wait.timeout", 30 * 24 * 60 * 60),
-    future.wait.interval = getOption("future.wait.interval", 1),
-    future.wait.alpha = getOption("future.wait.alpha", 1.0),
+    future.wait.interval = poll$interval,
+    future.wait.alpha = poll$alpha,
+    future.wait.max.interval = poll$max_interval,
     ...
   )
   core[["ctx_pool"]][["free"]] <- character(0)
@@ -185,6 +293,13 @@ finalize_backend <- function(e) {
       }
       pool$all <- character(0)
       pool$free <- character(0)
+      inbox_dir <- e[["inbox_dir"]]
+      if (!is.null(inbox_dir)) {
+        try(
+          brickster::db_volume_dir_delete(inbox_dir, recursive = TRUE),
+          silent = TRUE
+        )
+      }
     },
     silent = TRUE
   )
@@ -339,6 +454,16 @@ ensure_backend_env <- function(backend, future = NULL) {
     check_volume_dir(backend[["volume_dir"]])
     cache$volume_checked <- TRUE
   }
+  if (
+    isTRUE(backend[["immediate_conditions"]]) &&
+      !isTRUE(cache$inbox_created)
+  ) {
+    retry_api(
+      brickster::db_volume_dir_create,
+      backend[["inbox_dir"]]
+    )
+    cache$inbox_created <- TRUE
+  }
   if (is.null(cache$env_info)) {
     info <- cluster_library_info(
       cluster_id = backend[["cluster_id"]],
@@ -449,8 +574,15 @@ launchFuture.DbricksFutureBackend <- function(backend, future, ...) {
       stop(FutureError(conditionMessage(e), future = future))
     }
   )
-  data <- import_future("getFutureData")(future, mc.cores = 1L)
+  run_id <- paste0(
+    "fut-", format(Sys.time(), "%Y%m%d%H%M%S"), "-",
+    paste(sample(c(letters, 0:9), 8L, replace = TRUE), collapse = "")
+  )
+  future[[".dbricks_future_id"]] <- run_id
+  future[[".dbricks_inbox_dir"]] <- backend[["inbox_dir"]]
+  future[[".dbricks_immediate"]] <- isTRUE(backend[["immediate_conditions"]])
   future[["backend"]] <- backend
+  data <- import_future("getFutureData")(future, mc.cores = 1L)
   lib_dir <- backend[["cache"]]$env_info$lib_dir
 
   wait_for_worker(backend)
@@ -462,10 +594,6 @@ launchFuture.DbricksFutureBackend <- function(backend, future, ...) {
   ctx <- NULL
   tryCatch(
     {
-      run_id <- paste0(
-        "fut-", format(Sys.time(), "%Y%m%d%H%M%S"), "-",
-        paste(sample(c(letters, 0:9), 8, replace = TRUE), collapse = "")
-      )
       run_dir <- file.path(backend[["volume_dir"]], run_id)
       in_path <- file.path(run_dir, "input.rds")
       out_path <- file.path(run_dir, "output.rds")
@@ -545,7 +673,7 @@ wait_for_worker <- function(backend) {
     if (Sys.time() > t_end) {
       stop(FutureError("Timed out waiting for a free Databricks worker"))
     }
-    Sys.sleep(min(delta * alpha^(i - 1L), 5))
+    Sys.sleep(poll_sleep_seconds(backend, i))
     i <- i + 1L
   }
 }
@@ -553,7 +681,7 @@ wait_for_worker <- function(backend) {
 # --- polling ----------------------------------------------------------------
 
 # Query command status once; on terminal status release context + deregister.
-refresh_status <- function(future) {
+refresh_status <- function(future, force = FALSE) {
   db <- future[["db"]]
   if (is.null(db)) {
     return(NA_character_)
@@ -562,6 +690,19 @@ refresh_status <- function(future) {
     return(db$status)
   }
   backend <- future[["backend"]]
+  now <- Sys.time()
+  throttle <- or_else(backend[["resolved.throttle"]], 0)
+  last_poll <- future[[".dbricks_last_status_poll"]]
+  if (!isTRUE(force) && throttle > 0 && !is.null(last_poll)) {
+    elapsed <- as.numeric(difftime(now, last_poll, units = "secs"))
+    if (elapsed < throttle) {
+      cached <- future[[".dbricks_cached_status"]]
+      if (!is.null(cached)) {
+        return(cached)
+      }
+    }
+  }
+  future[[".dbricks_last_status_poll"]] <- now
   st <- retry_api(
     brickster::db_context_command_status, # VERIFY: arg order, fields
     cluster_id = backend[["cluster_id"]],
@@ -569,6 +710,7 @@ refresh_status <- function(future) {
     command_id = db$command_id
   )
   status <- st$status
+  future[[".dbricks_cached_status"]] <- status
   if (is_terminal_status(status)) {
     db$terminal <- TRUE
     db$status <- status
@@ -583,6 +725,9 @@ refresh_status <- function(future) {
     if (registry(reg, action = "contains", future = future)) {
       registry(reg, action = "remove", future = future)
     }
+  }
+  if (isTRUE(future[[".dbricks_immediate"]])) {
+    poll_immediate_conditions(future)
   }
   status
 }
@@ -648,7 +793,7 @@ result.DbricksFuture <- function(future, ...) {
   alpha <- backend[["future.wait.alpha"]]
   t_end <- Sys.time() + backend[["future.wait.timeout"]]
   i <- 1L
-  while (!is_terminal_status(refresh_status(future))) {
+  while (!is_terminal_status(refresh_status(future, force = TRUE))) {
     if (Sys.time() > t_end) {
       err <- FutureError(
         "Timed out waiting for Databricks command",
@@ -666,7 +811,7 @@ result.DbricksFuture <- function(future, ...) {
       )
       stop(err)
     }
-    Sys.sleep(min(delta * alpha^(i - 1L), 5))
+    Sys.sleep(poll_sleep_seconds(backend, i))
     i <- i + 1L
   }
 
@@ -699,6 +844,14 @@ result.DbricksFuture <- function(future, ...) {
     future[["state"]] <- "failed"
     cleanup_run_dir(db$run_dir)
     stop(ex)
+  }
+
+  signaled <- future[[".signaledConditions"]]
+  if (length(signaled) > 0L) {
+    res[["conditions"]] <- c(
+      or_else(res[["conditions"]], list()),
+      signaled
+    )
   }
 
   cleanup_run_dir(db$run_dir)
@@ -754,5 +907,9 @@ stopWorkers.DbricksFutureBackend <- function(backend, ...) {
   }
   pool$all <- character(0)
   pool$free <- character(0)
+  inbox_dir <- backend[["inbox_dir"]]
+  if (!is.null(inbox_dir)) {
+    cleanup_run_dir(inbox_dir)
+  }
   backend
 }

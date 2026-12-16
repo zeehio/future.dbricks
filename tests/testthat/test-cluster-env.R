@@ -208,3 +208,89 @@ test_that("db_install_packages backs up packages and writes a manifest", {
   expect_match(install_cmd, ".future-databricks-manifest.rds", fixed = TRUE)
   expect_match(install_cmd, "manifest$packages", fixed = TRUE)
 })
+
+test_that("polling settings have safe defaults and validate invalid options", {
+  old <- options(
+    future.dbricks.wait.interval = 0.25,
+    future.dbricks.wait.alpha = 1.5,
+    future.dbricks.wait.max.interval = 5,
+    future.dbricks.resolved.throttle = 0.25
+  )
+  on.exit(options(old), add = TRUE)
+
+  backend <- DbricksFutureBackend(
+    "cluster-test",
+    "/Volumes/test/vol/futures",
+    workers = 1L
+  )
+  expect_equal(backend[["future.wait.interval"]], 0.25)
+  expect_equal(backend[["future.wait.alpha"]], 1.5)
+  expect_equal(backend[["future.wait.max.interval"]], 5)
+  expect_equal(backend[["resolved.throttle"]], 0.25)
+  expect_equal(future.dbricks:::poll_sleep_seconds(backend, 1L), 0.25)
+  expect_equal(future.dbricks:::poll_sleep_seconds(backend, 20L), 5)
+
+  options(future.dbricks.wait.interval = 0)
+  expect_warning(
+    DbricksFutureBackend(
+      "cluster-test",
+      "/Volumes/test/vol/futures",
+      workers = 1L
+    ),
+    "Invalid future.dbricks.wait.interval"
+  )
+  options(
+    future.dbricks.wait.interval = 0.25,
+    future.dbricks.wait.alpha = 0.5
+  )
+  expect_warning(
+    DbricksFutureBackend(
+      "cluster-test",
+      "/Volumes/test/vol/futures",
+      workers = 1L
+    ),
+    "Invalid future.dbricks.wait.alpha"
+  )
+  options(
+    future.dbricks.wait.alpha = 1.5,
+    future.dbricks.wait.max.interval = -1
+  )
+  expect_warning(
+    DbricksFutureBackend(
+      "cluster-test",
+      "/Volumes/test/vol/futures",
+      workers = 1L
+    ),
+    "Invalid future.dbricks.wait.max.interval"
+  )
+  options(
+    future.dbricks.wait.max.interval = 5,
+    future.dbricks.resolved.throttle = -1
+  )
+  expect_warning(
+    DbricksFutureBackend(
+      "cluster-test",
+      "/Volumes/test/vol/futures",
+      workers = 1L
+    ),
+    "Invalid future.dbricks.resolved.throttle"
+  )
+
+  options(
+    future.dbricks.wait.interval = 0,
+    future.dbricks.wait.alpha = 0.5,
+    future.dbricks.wait.max.interval = -1,
+    future.dbricks.resolved.throttle = -1
+  )
+  backend_bad <- suppressWarnings(
+    DbricksFutureBackend(
+      "cluster-test",
+      "/Volumes/test/vol/futures",
+      workers = 1L
+    )
+  )
+  expect_equal(backend_bad[["future.wait.interval"]], 0.25)
+  expect_equal(backend_bad[["future.wait.alpha"]], 1.5)
+  expect_equal(backend_bad[["future.wait.max.interval"]], 5)
+  expect_equal(backend_bad[["resolved.throttle"]], 0.25)
+})

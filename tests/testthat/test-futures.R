@@ -11,7 +11,7 @@ test_that("a future is evaluated on the fake Databricks cluster", {
   expect_length(state$contexts, 1L)
   expect_equal(future::nbrOfFreeWorkers(future::plan("backend")), 2L)
   expect_length(
-    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    fake_volume_files(state),
     0L
   )
 })
@@ -31,7 +31,7 @@ test_that("errors and conditions from futures are relayed", {
   expect_equal(value_warn, 42)
   expect_equal(future::nbrOfFreeWorkers(future::plan("backend")), 2L)
   expect_length(
-    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    fake_volume_files(state),
     0L
   )
 })
@@ -63,7 +63,7 @@ test_that("terminal command statuses are handled case-insensitively", {
   expect_error(future::value(f_err), "injected command error")
   expect_equal(future::nbrOfFreeWorkers(future::plan("backend")), 2L)
   expect_length(
-    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    fake_volume_files(state),
     0L
   )
 
@@ -93,7 +93,7 @@ test_that("cancelling a future releases its worker and context", {
   expect_equal(state$contexts_destroyed, 2L)
   expect_error(future::value(f), class = "FutureCanceledError")
   expect_length(
-    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    fake_volume_files(state),
     0L
   )
 
@@ -112,7 +112,7 @@ test_that("volume paths with spaces are passed safely to the cluster", {
 
   expect_equal(future::value(f), 2)
   expect_length(
-    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    fake_volume_files(state),
     0L
   )
 })
@@ -131,7 +131,7 @@ test_that("cancel(interrupt = FALSE) also releases the remote worker", {
   expect_length(state$contexts, 0L)
   expect_error(future::value(f), class = "FutureCanceledError")
   expect_length(
-    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    fake_volume_files(state),
     0L
   )
 })
@@ -147,7 +147,7 @@ test_that("timing out a future cleans up its command and context", {
   expect_length(state$contexts, 0L)
   expect_equal(future::nbrOfFreeWorkers(future::plan("backend")), 1L)
   expect_length(
-    list.files(state$vol_root, recursive = TRUE, all.files = TRUE, no.. = TRUE),
+    fake_volume_files(state),
     0L
   )
 })
@@ -183,4 +183,18 @@ test_that("backend refuses to run when cluster is not running", {
     future::value(future(1 + 1)),
     "not running"
   )
+})
+
+test_that("resolved() throttles repeated status queries", {
+  state <- fake_databricks_plan(workers = 1L, polls = 1L)
+  f0 <- future(1 + 1)
+  expect_equal(future::value(f0), 2)
+  state$polls <- 100L
+
+  f <- future(1 + 1)
+  state$status_calls <- 0L
+
+  expect_false(future::resolved(f))
+  expect_false(future::resolved(f))
+  expect_equal(state$status_calls, 1L)
 })

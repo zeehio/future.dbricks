@@ -1,3 +1,5 @@
+library(future)
+
 new_fake_brickster <- function(
   polls = 1L,
   volume_dir = "/Volumes/test/vol/futures",
@@ -21,7 +23,19 @@ new_fake_brickster <- function(
   state$inject_command_error <- FALSE
   state$spark_version <- spark_version
   state$cluster_state <- "RUNNING"
+  state$status_calls <- 0L
   state
+}
+
+fake_volume_files <- function(state) {
+  files <- list.files(
+    state$vol_root,
+    recursive = TRUE,
+    all.files = TRUE,
+    full.names = TRUE,
+    no.. = TRUE
+  )
+  files[!dir.exists(files)]
 }
 
 fake_map_path <- function(state, path) {
@@ -89,6 +103,7 @@ fake_brickster_mocks <- function(state) {
                                          context_id,
                                          command_id,
                                          ...) {
+      state$status_calls <- state$status_calls + 1L
       cmd <- state$commands[[command_id]]
       if (is.null(cmd)) {
         stop("Unknown command: ", command_id)
@@ -170,6 +185,30 @@ fake_brickster_mocks <- function(state) {
     },
     db_volume_dir_exists = function(path, ...) {
       dir.exists(fake_map_path(state, path))
+    },
+    db_volume_list = function(path,
+                              page_size = NULL,
+                              page_token = NULL,
+                              ...) {
+      local_path <- fake_map_path(state, path)
+      if (!dir.exists(local_path)) {
+        stop("Directory does not exist: ", path)
+      }
+      files <- list.files(
+        local_path,
+        all.files = TRUE,
+        no.. = TRUE,
+        full.names = FALSE
+      )
+      base <- sub("/+$", "", path)
+      contents <- lapply(files, function(f) {
+        list(
+          path = paste0(base, "/", f),
+          name = f,
+          is_directory = dir.exists(file.path(local_path, f))
+        )
+      })
+      list(contents = contents, next_page_token = NULL)
     },
     db_volume_dir_create = function(path, ...) {
       dir.create(
