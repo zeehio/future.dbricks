@@ -56,6 +56,7 @@ exchanged as RDS files in a Unity Catalog Volume.</p>
 <span>  lib_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"/+$"</span>, <span class="st">""</span>, <span class="va">volume_dir</span><span class="op">)</span>, <span class="st">"r-libs"</span><span class="op">)</span>,</span>
 <span>  r_version_policy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"warning"</span>, <span class="st">"error"</span>, <span class="st">"ignore"</span><span class="op">)</span>,</span>
 <span>  future_version_policy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span>,</span>
+<span>  immediate_conditions <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  envir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sys.parent.html" class="external-link">parent.frame</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
@@ -66,6 +67,7 @@ exchanged as RDS files in a Unity Catalog Volume.</p>
 <span>  lib_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"/+$"</span>, <span class="st">""</span>, <span class="va">volume_dir</span><span class="op">)</span>, <span class="st">"r-libs"</span><span class="op">)</span>,</span>
 <span>  r_version_policy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"warning"</span>, <span class="st">"error"</span>, <span class="st">"ignore"</span><span class="op">)</span>,</span>
 <span>  future_version_policy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"error"</span>, <span class="st">"warning"</span>, <span class="st">"ignore"</span><span class="op">)</span>,</span>
+<span>  immediate_conditions <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -115,6 +117,13 @@ when the <span class="pkg">future</span> package is missing or differs between l
 cluster. Defaults to <code>"error"</code>.</p></dd>
 
 
+<dt id="arg-immediate-conditions">immediate_conditions<a class="anchor" aria-label="anchor" href="#arg-immediate-conditions"></a></dt>
+<dd><p>Logical scalar. If <code>TRUE</code> (the default), relay
+<code>"immediateCondition"</code> conditions while futures are running through a
+shared inbox directory in the Unity Catalog Volume. Set to <code>FALSE</code> to avoid
+the extra volume listing during polling.</p></dd>
+
+
 <dt id="arg-envir">envir<a class="anchor" aria-label="anchor" href="#arg-envir"></a></dt>
 <dd><p>Environment from which globals are identified. Passed by
 <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>.</p></dd>
@@ -142,6 +151,12 @@ which is added to <code><a href="https://rdrr.io/r/base/libPaths.html" class="ex
 <code><a href="db_install_packages.html">db_install_packages()</a></code> to install packages there. Before launching the first
 future, the backend checks the local and cluster versions of R and <code>future</code>
 and verifies that the packages required by the future are available.</p>
+<p>Conditions that inherit from <code>"immediateCondition"</code> are relayed while the
+future is still running through a shared inbox directory in the volume. By
+default the backend polls command status using an initial interval of 0.25
+seconds, multiplying by 1.5 up to 5 seconds; see the <code>future.dbricks.wait.*</code>
+options. Repeated calls to <code><a href="https://future.futureverse.org/reference/resolved.html" class="external-link">future::resolved()</a></code> within 0.25 seconds use the
+cached non-terminal status (<code>future.dbricks.resolved.throttle</code>).</p>
     </div>
 
     <div class="section level2">

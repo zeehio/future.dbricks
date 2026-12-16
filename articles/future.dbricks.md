@@ -61,12 +61,20 @@ versioned package library, and verifies that the packages needed by the
 future are available. Contexts are pooled and reused between futures.
 
 Errors, warnings, messages, and stdout produced inside a future are
-relayed by `future` as with any other backend:
+relayed by `future` as with any other backend. Conditions that inherit
+from `"immediateCondition"` are signaled while the future is still
+running, which allows progress messages to reach the main R session
+before [`value()`](https://future.futureverse.org/reference/value.html)
+returns:
 
 ``` r
 
 f <- future({
-  message("hello from the cluster")
+  message(structure(
+    list(message = "step 1 done\n", call = NULL),
+    class = c("immediateCondition", "message", "condition")
+  ))
+  Sys.sleep(2)
   warning("careful")
   stop("something failed")
 })

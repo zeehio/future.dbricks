@@ -16,6 +16,7 @@ dbricks_cluster(
   lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
   r_version_policy = c("warning", "error", "ignore"),
   future_version_policy = c("error", "warning", "ignore"),
+  immediate_conditions = TRUE,
   envir = parent.frame()
 )
 
@@ -26,6 +27,7 @@ DbricksFutureBackend(
   lib_dir = file.path(sub("/+$", "", volume_dir), "r-libs"),
   r_version_policy = c("warning", "error", "ignore"),
   future_version_policy = c("error", "warning", "ignore"),
+  immediate_conditions = TRUE,
   ...
 )
 ```
@@ -75,6 +77,13 @@ DbricksFutureBackend(
   One of `"error"`, `"warning"` or `"ignore"` when the future package is
   missing or differs between local and cluster. Defaults to `"error"`.
 
+- immediate_conditions:
+
+  Logical scalar. If `TRUE` (the default), relay `"immediateCondition"`
+  conditions while futures are running through a shared inbox directory
+  in the Unity Catalog Volume. Set to `FALSE` to avoid the extra volume
+  listing during polling.
+
 - envir:
 
   Environment from which globals are identified. Passed by
@@ -111,6 +120,15 @@ context. Use
 to install packages there. Before launching the first future, the
 backend checks the local and cluster versions of R and `future` and
 verifies that the packages required by the future are available.
+
+Conditions that inherit from `"immediateCondition"` are relayed while
+the future is still running through a shared inbox directory in the
+volume. By default the backend polls command status using an initial
+interval of 0.25 seconds, multiplying by 1.5 up to 5 seconds; see the
+`future.dbricks.wait.*` options. Repeated calls to
+[`future::resolved()`](https://future.futureverse.org/reference/resolved.html)
+within 0.25 seconds use the cached non-terminal status
+(`future.dbricks.resolved.throttle`).
 
 ## Examples
 

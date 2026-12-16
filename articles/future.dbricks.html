@@ -112,10 +112,17 @@ the versioned package library, and verifies that the packages needed by
 the future are available. Contexts are pooled and reused between
 futures.</p>
 <p>Errors, warnings, messages, and stdout produced inside a future are
-relayed by <code>future</code> as with any other backend:</p>
+relayed by <code>future</code> as with any other backend. Conditions
+that inherit from <code>"immediateCondition"</code> are signaled while
+the future is still running, which allows progress messages to reach the
+main R session before <code><a href="https://future.futureverse.org/reference/value.html" class="external-link">value()</a></code> returns:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://future.futureverse.org/reference/future.html" class="external-link">future</a></span><span class="op">(</span><span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="st">"hello from the cluster"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/structure.html" class="external-link">structure</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>message <span class="op">=</span> <span class="st">"step 1 done\n"</span>, call <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span>,</span>
+<span>    class <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"immediateCondition"</span>, <span class="st">"message"</span>, <span class="st">"condition"</span><span class="op">)</span></span>
+<span>  <span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/Sys.sleep.html" class="external-link">Sys.sleep</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
 <span>  <span class="kw"><a href="https://rdrr.io/r/base/warning.html" class="external-link">warning</a></span><span class="op">(</span><span class="st">"careful"</span><span class="op">)</span></span>
 <span>  <span class="kw"><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop</a></span><span class="op">(</span><span class="st">"something failed"</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
