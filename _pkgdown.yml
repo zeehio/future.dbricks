@@ -1,0 +1,11 @@
+url: ~
+
+template:
+  bootstrap: 5
+
+reference:
+  - title: Backend
+    desc: Future API backend that evaluates futures on a Databricks cluster.
+    contents:
+      - databricks_cluster
+      - DatabricksFutureBackend
