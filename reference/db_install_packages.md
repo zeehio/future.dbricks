@@ -12,6 +12,7 @@ db_install_packages(
   packages,
   repos = NULL,
   dependencies = NA,
+  bioc = FALSE,
   timeout = getOption("future.dbricks.install.timeout", 1800),
   ...
 )
@@ -42,8 +43,13 @@ db_install_packages(
 - dependencies:
 
   Passed to
-  [`utils::install.packages()`](https://rdrr.io/r/utils/install.packages.html).
-  Defaults to `NA`.
+  [`utils::install.packages()`](https://rdrr.io/r/utils/install.packages.html)
+  (or to `BiocManager::install()` when `bioc = TRUE`). Defaults to `NA`.
+
+- bioc:
+
+  Logical scalar. If `TRUE`, install packages and their dependencies
+  with `BiocManager::install()`. Defaults to `FALSE`.
 
 - timeout:
 
@@ -54,8 +60,8 @@ db_install_packages(
 
   Additional arguments passed to
   [`utils::install.packages()`](https://rdrr.io/r/utils/install.packages.html)
-  on the cluster. They must be simple R values that can be embedded in
-  the command.
+  (or to `BiocManager::install()` when `bioc = TRUE`) on the cluster.
+  They must be simple R values that can be embedded in the command.
 
 ## Value
 
@@ -67,6 +73,12 @@ Packages are compiled and installed in a temporary directory on the
 cluster driver first (the Unity Catalog Volume FUSE mount does not
 support the append operations used during package installation), and the
 installed package directories are then copied into the volume library.
+
+Set `bioc = TRUE` to install Bioconductor packages through
+`BiocManager::install()`. `BiocManager` chooses the Bioconductor release
+matching the cluster R version, and `repos` is used as the CRAN
+repository for CRAN dependencies. Bioconductor packages with compiled
+code may require system libraries on the cluster nodes.
 
 ## See also
 
@@ -81,6 +93,13 @@ db_install_packages(
   cluster_id = "0123-456789-abcdef",
   lib_dir = "/Volumes/main/default/r-libs",
   packages = c("future", "jsonlite")
+)
+
+db_install_packages(
+  cluster_id = "0123-456789-abcdef",
+  lib_dir = "/Volumes/main/default/r-libs",
+  packages = "BiocGenerics",
+  bioc = TRUE
 )
 } # }
 ```

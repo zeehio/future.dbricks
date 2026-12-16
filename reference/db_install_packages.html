@@ -49,6 +49,7 @@ package library in a Unity Catalog Volume.</p>
 <span>  <span class="va">packages</span>,</span>
 <span>  repos <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  dependencies <span class="op">=</span> <span class="cn">NA</span>,</span>
+<span>  bioc <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  timeout <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"future.dbricks.install.timeout"</span>, <span class="fl">1800</span><span class="op">)</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -80,7 +81,13 @@ Defaults to the local <code>CRAN</code> repository option, or CRAN if unset.</p>
 
 
 <dt id="arg-dependencies">dependencies<a class="anchor" aria-label="anchor" href="#arg-dependencies"></a></dt>
-<dd><p>Passed to <code><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">utils::install.packages()</a></code>. Defaults to <code>NA</code>.</p></dd>
+<dd><p>Passed to <code><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">utils::install.packages()</a></code> (or to
+<code>BiocManager::install()</code> when <code>bioc = TRUE</code>). Defaults to <code>NA</code>.</p></dd>
+
+
+<dt id="arg-bioc">bioc<a class="anchor" aria-label="anchor" href="#arg-bioc"></a></dt>
+<dd><p>Logical scalar. If <code>TRUE</code>, install packages and their
+dependencies with <code>BiocManager::install()</code>. Defaults to <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-timeout">timeout<a class="anchor" aria-label="anchor" href="#arg-timeout"></a></dt>
@@ -89,8 +96,9 @@ installation command. Defaults to 1800 seconds.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
-<dd><p>Additional arguments passed to <code><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">utils::install.packages()</a></code> on the
-cluster. They must be simple R values that can be embedded in the command.</p></dd>
+<dd><p>Additional arguments passed to <code><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">utils::install.packages()</a></code> (or to
+<code>BiocManager::install()</code> when <code>bioc = TRUE</code>) on the cluster. They must be
+simple R values that can be embedded in the command.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -103,6 +111,11 @@ cluster. They must be simple R values that can be embedded in the command.</p></
 driver first (the Unity Catalog Volume FUSE mount does not support the append
 operations used during package installation), and the installed package
 directories are then copied into the volume library.</p>
+<p>Set <code>bioc = TRUE</code> to install Bioconductor packages through
+<code>BiocManager::install()</code>. <code>BiocManager</code> chooses the Bioconductor release
+matching the cluster R version, and <code>repos</code> is used as the CRAN repository
+for CRAN dependencies. Bioconductor packages with compiled code may require
+system libraries on the cluster nodes.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -116,6 +129,13 @@ directories are then copied into the volume library.</p>
 <span class="r-in"><span>  cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span>,</span></span>
 <span class="r-in"><span>  lib_dir <span class="op">=</span> <span class="st">"/Volumes/main/default/r-libs"</span>,</span></span>
 <span class="r-in"><span>  packages <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"future"</span>, <span class="st">"jsonlite"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="fu">db_install_packages</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span>,</span></span>
+<span class="r-in"><span>  lib_dir <span class="op">=</span> <span class="st">"/Volumes/main/default/r-libs"</span>,</span></span>
+<span class="r-in"><span>  packages <span class="op">=</span> <span class="st">"BiocGenerics"</span>,</span></span>
+<span class="r-in"><span>  bioc <span class="op">=</span> <span class="cn">TRUE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 </code></pre></div>
