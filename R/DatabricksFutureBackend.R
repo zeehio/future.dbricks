@@ -18,7 +18,15 @@ import_future <- function(name) utils::getFromNamespace(name, "future")
 
 registry <- function(...) import_future("FutureRegistry")(...)
 
-TERMINAL <- c("Finished", "Error", "Cancelled")
+TERMINAL_STATUSES <- c("finished", "error", "cancelled", "canceled")
+
+is_terminal_status <- function(status) {
+  !is.null(status) && tolower(status) %in% TERMINAL_STATUSES
+}
+
+r_string_literal <- function(x) {
+  encodeString(x, quote = "\"")
+}
 
 # --- placeholder used by plan() --------------------------------------------
 
@@ -139,6 +147,21 @@ release_context <- function(backend, id) {
   pool$free <- c(pool$free, id)
 }
 
+drop_context <- function(backend, id) {
+  pool <- backend[["ctx_pool"]]
+  pool$all <- setdiff(pool$all, id)
+  pool$free <- setdiff(pool$free, id)
+}
+
+cleanup_run_dir <- function(run_dir) {
+  if (!is.null(run_dir)) {
+    try(
+      brickster::db_volume_dir_delete(run_dir, recursive = TRUE),
+      silent = TRUE
+    )
+  }
+}
+
 # --- launch -----------------------------------------------------------------
 
 #' @export
@@ -154,6 +177,8 @@ launchFuture.DatabricksFutureBackend <- function(backend, future, ...) {
   reg <- backend[["reg"]]
   registry(reg, action = "add", future = future, earlySignal = FALSE)
 
+  run_dir <- NULL
+  ctx <- NULL
   tryCatch(
     {
       run_id <- paste0(
@@ -172,8 +197,11 @@ launchFuture.DatabricksFutureBackend <- function(backend, future, ...) {
 
       ctx <- acquire_context(backend)
       cmd <- sprintf(
-        'local({ data <- readRDS("%s"); res <- future:::evalFuture(data); saveRDS(res, "%s"); invisible(NULL) })',
-        in_path, out_path
+        paste0(
+          "local({ data <- readRDS(%s); res <- future:::evalFuture(data); ",
+          "saveRDS(res, %s); invisible(NULL) })"
+        ),
+        r_string_literal(in_path), r_string_literal(out_path)
       )
       cmd_id <- brickster::db_context_command_run( # VERIFY: return $id
         cluster_id = backend[["cluster_id"]], context_id = ctx,
@@ -189,6 +217,10 @@ launchFuture.DatabricksFutureBackend <- function(backend, future, ...) {
     },
     error = function(e) {
       registry(reg, action = "remove", future = future)
+      if (!is.null(ctx)) {
+        release_context(backend, ctx)
+      }
+      cleanup_run_dir(run_dir)
       stop(FutureError(sprintf(
         "Failed to launch future on Databricks: %s",
         conditionMessage(e)
@@ -244,7 +276,7 @@ refresh_status <- function(future) {
     command_id = db$command_id
   )
   status <- st$status
-  if (status %in% TERMINAL) {
+  if (is_terminal_status(status)) {
     db$terminal <- TRUE
     db$status <- status
     # A command can end "Finished" yet carry an error result (e.g. missing 'future' pkg)
@@ -271,7 +303,7 @@ resolved.DatabricksFuture <- function(x, .signalEarly = TRUE, ...) {
     return(TRUE)
   }
   if (x[["state"]] == "running") {
-    resolved <- refresh_status(x) %in% TERMINAL
+    resolved <- is_terminal_status(refresh_status(x))
   }
   if (.signalEarly && resolved) import_future("signalEarly")(x, ...)
   resolved
@@ -284,6 +316,18 @@ result.DatabricksFuture <- function(future, ...) {
     if (inherits(res, "FutureError")) stop(res)
     return(res)
   }
+  if (identical(future[["state"]], "canceled")) {
+    err <- import_future("canceledFutureError")(future)
+    stop(err)
+  }
+  if (identical(future[["state"]], "interrupted")) {
+    err <- import_future("FutureInterruptError")(
+      "The Databricks future was interrupted",
+      future = future
+    )
+    future[["result"]] <- err
+    stop(err)
+  }
   if (future[["state"]] == "created") future <- run(future)
 
   backend <- future[["backend"]]
@@ -291,7 +335,7 @@ result.DatabricksFuture <- function(future, ...) {
   alpha <- backend[["future.wait.alpha"]]
   t_end <- Sys.time() + backend[["future.wait.timeout"]]
   i <- 1L
-  while (!(refresh_status(future) %in% TERMINAL)) {
+  while (!is_terminal_status(refresh_status(future))) {
     if (Sys.time() > t_end) {
       stop(FutureError("Timed out waiting for Databricks command", future = future))
     }
@@ -300,7 +344,7 @@ result.DatabricksFuture <- function(future, ...) {
   }
 
   db <- future[["db"]]
-  if (db$status != "Finished") {
+  if (!identical(tolower(db$status), "finished")) {
     err <- FutureError(
       sprintf(
         "Databricks command ended with status '%s'%s", db$status,
@@ -309,7 +353,8 @@ result.DatabricksFuture <- function(future, ...) {
       future = future
     )
     future[["result"]] <- err
-    future[["state"]] <- "interrupted"
+    future[["state"]] <- "failed"
+    cleanup_run_dir(db$run_dir)
     stop(err)
   }
 
@@ -320,13 +365,12 @@ result.DatabricksFuture <- function(future, ...) {
   if (!inherits(res, "FutureResult")) {
     ex <- UnexpectedFutureResultError(future)
     future[["result"]] <- ex
+    future[["state"]] <- "failed"
+    cleanup_run_dir(db$run_dir)
     stop(ex)
   }
 
-  # Best-effort cleanup of exchange files
-  for (f in c("input.rds", "output.rds")) {
-    try(brickster::db_volume_delete(file.path(db$run_dir, f)), silent = TRUE)
-  }
+  cleanup_run_dir(db$run_dir)
 
   future[["result"]] <- res
   future[["state"]] <- "finished"
@@ -355,6 +399,19 @@ interruptFuture.DatabricksFutureBackend <- function(backend, future, ...) {
       cluster_id = backend[["cluster_id"]],
       context_id = db$context_id, command_id = db$command_id
     ), silent = TRUE)
+    try(
+      brickster::db_context_destroy(backend[["cluster_id"]], db$context_id),
+      silent = TRUE
+    )
+    drop_context(backend, db$context_id)
+    db$terminal <- TRUE
+    db$status <- "Cancelled"
+    future[["db"]] <- db
+    cleanup_run_dir(db$run_dir)
+    reg <- backend[["reg"]]
+    if (registry(reg, action = "contains", future = future)) {
+      registry(reg, action = "remove", future = future)
+    }
   }
   future[["state"]] <- "interrupted"
   future

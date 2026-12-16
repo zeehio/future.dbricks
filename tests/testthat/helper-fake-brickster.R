@@ -1,0 +1,230 @@
+new_fake_brickster <- function(
+  polls = 1L,
+  volume_dir = "/Volumes/test/vol/futures",
+  status_transform = identity
+) {
+  state <- new.env(parent = emptyenv())
+  state$volume_dir <- sub("/+$", "", volume_dir)
+  state$vol_root <- tempfile("fake-volume-")
+  dir.create(state$vol_root, recursive = TRUE)
+  state$contexts <- character()
+  state$contexts_created <- 0L
+  state$contexts_destroyed <- 0L
+  state$commands <- list()
+  state$command_counter <- 0L
+  state$polls <- as.integer(polls)
+  state$status_transform <- status_transform
+  state$active <- 0L
+  state$max_active <- 0L
+  state$cancelled <- character()
+  state$inject_command_error <- FALSE
+  state
+}
+
+fake_map_path <- function(state, path) {
+  prefix <- state$volume_dir
+  if (identical(path, prefix)) {
+    return(state$vol_root)
+  }
+  if (startsWith(path, paste0(prefix, "/"))) {
+    return(file.path(state$vol_root, substring(path, nchar(prefix) + 2L)))
+  }
+  stop("Path is outside the fake volume: ", path)
+}
+
+fake_brickster_mocks <- function(state) {
+  list(
+    db_context_create = function(cluster_id, language = "r", ...) {
+      state$contexts_created <- state$contexts_created + 1L
+      id <- paste0("ctx-", state$contexts_created)
+      state$contexts <- c(state$contexts, id)
+      list(id = id)
+    },
+    db_context_destroy = function(cluster_id, context_id, ...) {
+      if (!context_id %in% state$contexts) {
+        stop("Unknown execution context: ", context_id)
+      }
+      state$contexts <- setdiff(state$contexts, context_id)
+      state$contexts_destroyed <- state$contexts_destroyed + 1L
+      list()
+    },
+    db_context_command_run = function(cluster_id,
+                                      context_id,
+                                      language,
+                                      command,
+                                      ...) {
+      if (!context_id %in% state$contexts) {
+        stop("Execution context does not exist: ", context_id)
+      }
+      state$command_counter <- state$command_counter + 1L
+      id <- paste0("cmd-", state$command_counter)
+      state$commands[[id]] <- list(
+        status = "Running",
+        results = NULL,
+        polls_left = state$polls,
+        command = command,
+        context_id = context_id
+      )
+      state$active <- state$active + 1L
+      state$max_active <- max(state$max_active, state$active)
+      list(id = id, language = language)
+    },
+    db_context_command_status = function(cluster_id,
+                                         context_id,
+                                         command_id,
+                                         ...) {
+      cmd <- state$commands[[command_id]]
+      if (is.null(cmd)) {
+        stop("Unknown command: ", command_id)
+      }
+      if (identical(cmd$status, "Running")) {
+        if (cmd$polls_left > 0L) {
+          cmd$polls_left <- cmd$polls_left - 1L
+          state$commands[[command_id]] <- cmd
+          return(
+            list(status = state$status_transform("Running"), results = NULL)
+          )
+        }
+        if (!context_id %in% state$contexts) {
+          cmd$status <- "Error"
+          cmd$results <- list(
+            resultType = "error",
+            cause = "context destroyed"
+          )
+        } else if (isTRUE(state$inject_command_error)) {
+          cmd$status <- "Error"
+          cmd$results <- list(
+            resultType = "error",
+            cause = "injected command error"
+          )
+        } else {
+          local_cmd <- gsub(
+            state$volume_dir,
+            state$vol_root,
+            cmd$command,
+            fixed = TRUE
+          )
+          result <- tryCatch(
+            {
+              eval(parse(text = local_cmd), envir = new.env(parent = globalenv()))
+              list(
+                status = "Finished",
+                results = list(resultType = "text", data = "")
+              )
+            },
+            error = function(e) {
+              list(
+                status = "Error",
+                results = list(
+                  resultType = "error",
+                  cause = conditionMessage(e)
+                )
+              )
+            }
+          )
+          cmd$status <- result$status
+          cmd$results <- result$results
+        }
+        state$active <- max(state$active - 1L, 0L)
+        state$commands[[command_id]] <- cmd
+      }
+      list(
+        status = state$status_transform(cmd$status),
+        results = cmd$results
+      )
+    },
+    db_context_command_cancel = function(cluster_id,
+                                         context_id,
+                                         command_id,
+                                         ...) {
+      cmd <- state$commands[[command_id]]
+      if (!is.null(cmd) && identical(cmd$status, "Running")) {
+        cmd$status <- "Cancelled"
+        cmd$results <- NULL
+        state$commands[[command_id]] <- cmd
+        state$active <- max(state$active - 1L, 0L)
+      }
+      state$cancelled <- c(state$cancelled, command_id)
+      list()
+    },
+    db_volume_dir_create = function(path, ...) {
+      dir.create(
+        fake_map_path(state, path),
+        recursive = TRUE,
+        showWarnings = FALSE
+      )
+      list()
+    },
+    db_volume_dir_delete = function(path,
+                                    recursive = FALSE,
+                                    verbose = FALSE,
+                                    ...) {
+      local_path <- fake_map_path(state, path)
+      if (
+        !recursive &&
+          dir.exists(local_path) &&
+          length(list.files(local_path, all.files = TRUE, no.. = TRUE)) > 0L
+      ) {
+        stop("Directory is not empty: ", path)
+      }
+      unlink(local_path, recursive = recursive)
+      list()
+    },
+    db_volume_write = function(path,
+                               file = NULL,
+                               overwrite = FALSE,
+                               ...) {
+      if (is.null(file)) {
+        stop("No file to write")
+      }
+      local_path <- fake_map_path(state, path)
+      dir.create(dirname(local_path), recursive = TRUE, showWarnings = FALSE)
+      file.copy(file, local_path, overwrite = overwrite)
+      list()
+    },
+    db_volume_read = function(path, destination, ...) {
+      local_path <- fake_map_path(state, path)
+      if (!file.exists(local_path)) {
+        stop("File does not exist: ", path)
+      }
+      file.copy(local_path, destination, overwrite = TRUE)
+      list()
+    },
+    db_volume_delete = function(path, ...) {
+      unlink(fake_map_path(state, path))
+      list()
+    }
+  )
+}
+
+fake_databricks_plan <- function(
+  workers = 2L,
+  polls = 1L,
+  status_transform = identity,
+  volume_dir = "/Volumes/test/vol/futures",
+  env = parent.frame()
+) {
+  state <- new_fake_brickster(
+    polls = polls,
+    volume_dir = volume_dir,
+    status_transform = status_transform
+  )
+  mocks <- fake_brickster_mocks(state)
+  do.call(
+    testthat::local_mocked_bindings,
+    c(mocks, list(.package = "brickster", .env = env))
+  )
+  old_options <- options(
+    future.wait.interval = 0.01,
+    future.wait.timeout = 5
+  )
+  withr::defer(options(old_options), envir = env)
+  withr::defer(future::plan(future::sequential), envir = env)
+  future::plan(
+    future.databricks::databricks_cluster,
+    cluster_id = "cluster-test",
+    volume_dir = volume_dir,
+    workers = workers
+  )
+  state
+}
