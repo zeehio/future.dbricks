@@ -6,7 +6,7 @@ new_fake_brickster <- function(
 ) {
   state <- new.env(parent = emptyenv())
   state$volume_dir <- sub("/+$", "", volume_dir)
-  state$vol_root <- tempfile("fake-volume-")
+  state$vol_root <- gsub("\\\\", "/", tempfile("fake-volume-"))
   dir.create(state$vol_root, recursive = TRUE)
   state$contexts <- character()
   state$contexts_created <- 0L
@@ -30,7 +30,7 @@ fake_map_path <- function(state, path) {
     return(state$vol_root)
   }
   if (startsWith(path, paste0(prefix, "/"))) {
-    return(file.path(state$vol_root, substring(path, nchar(prefix) + 2L)))
+    return(paste0(state$vol_root, "/", substring(path, nchar(prefix) + 2L)))
   }
   stop("Path is outside the fake volume: ", path)
 }

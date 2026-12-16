@@ -1,5 +1,7 @@
 # future.databricks
 
+[![R-CMD-check](https://github.com/zeehio/future.databricks/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/zeehio/future.databricks/actions/workflows/R-CMD-check.yaml)
+
 `{future.databricks}` implements the [Future API](https://future.futureverse.org/)
 on top of the Databricks Command Execution API, using
 [`{brickster}`](https://databrickslabs.github.io/brickster/).
