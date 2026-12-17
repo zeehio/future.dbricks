@@ -22,7 +22,9 @@ dbricks_check_env(
 
   Character scalar. The ID or exact name of an interactive Databricks
   cluster. If a name matches several clusters, an error lists the
-  matching IDs.
+  matching IDs. A stopped (`TERMINATED`) cluster is started
+  automatically unless `options(future.dbricks.auto_start = FALSE)` is
+  set.
 
 - lib_dir:
 

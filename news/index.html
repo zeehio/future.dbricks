@@ -50,6 +50,11 @@
 <li>Tests cover the conformance subset of <code>future.tests</code>, <code>future.apply</code>, <code>furrr</code>, <code>progressr</code>, <code>seed = TRUE</code>, simulated Databricks behavior, and an opt-in real integration test skipped without Databricks credentials.</li>
 <li>Documentation includes two vignettes (getting started and Shiny), a pkgdown site configuration and workflow, and an R-CMD-check GitHub Actions workflow.</li>
 <li>
+<code><a href="../reference/dbricks_install_system_libs.html">dbricks_install_system_libs()</a></code> installs common apt build libraries on a running cluster driver (or user-supplied apt packages) with alias resolution for Ubuntu name variants and <code>on_missing</code> handling.</li>
+<li>Stopped (<code>TERMINATED</code>) clusters are started automatically when used, waiting until they are running (<code>future.dbricks.auto_start = FALSE</code> disables this; <code>future.dbricks.start.timeout</code> and <code>future.dbricks.start.poll.interval</code> configure the wait).</li>
+<li>
+<code><a href="../reference/dbricks_session.html">dbricks_session()</a></code> creates a persistent remote R session (R6 object) on the cluster driver, with <code><a href="https://future.futureverse.org/reference/run.html" class="external-link">run()</a></code>, <code><a href="https://rdrr.io/r/base/get.html" class="external-link">get()</a></code>, <code>put()</code>, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code>, <code><a href="https://rdrr.io/r/base/save.html" class="external-link">save()</a></code>, <code><a href="https://rdrr.io/r/base/load.html" class="external-link">load()</a></code> and <code><a href="https://rdrr.io/r/base/connections.html" class="external-link">close()</a></code> methods for keeping large objects remote and retrieving small results or PNG/PDF/SVG plots. The session timeout defaults to 1800 seconds (<code>future.dbricks.session.timeout</code>) and can be disabled with <code>Inf</code> or <code>NULL</code>.</li>
+<li>
 <code>cluster_id</code> accepts either a Databricks cluster ID or its exact cluster name; ambiguous names fail with a list of matching IDs.</li>
 <li>Package license is MIT.</li>
 </ul></div>

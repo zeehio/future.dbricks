@@ -89,10 +89,10 @@ variables or a secret store, never from the UI:</p>
 <p>Choose <code>workers</code> according to how many long-running tasks
 the app should run at once on the cluster driver. They are shared by all
 Shiny sessions in the app, not one pool per user. The first future
-checks the cluster is running, that the volume is writable, the
-local/cluster R and <code>future</code> versions, and that the packages
-required by each future are installed. Install missing packages ahead of
-time with <code><a href="../reference/dbricks_install_packages.html">dbricks_install_packages()</a></code> (including
+starts the cluster if it is stopped, checks that the volume is writable,
+the local/cluster R and <code>future</code> versions, and that the
+packages required by each future are installed. Install missing packages
+ahead of time with <code><a href="../reference/dbricks_install_packages.html">dbricks_install_packages()</a></code> (including
 <code>bioc = TRUE</code> for Bioconductor packages and
 <code><a href="../reference/dbricks_check_env.html">dbricks_check_env()</a></code> to verify the environment).</p>
 </div>

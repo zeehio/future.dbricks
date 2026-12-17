@@ -142,9 +142,13 @@ as a <code><a href="https://future.futureverse.org/reference/plan.html" class="e
     <p>Use <code>dbricks_cluster</code> only with <code><a href="https://future.futureverse.org/reference/plan.html" class="external-link">future::plan()</a></code>, for example:
 <code>plan(dbricks_cluster, cluster_id = "...", volume_dir = "/Volumes/c/s/v/futures", workers = 4)</code>.
 Do not call <code>dbricks_cluster()</code> directly.</p>
-<p>The cluster must already be running and must have R available, access to
-the Unity Catalog Volume through the <code>/Volumes</code> FUSE mount, and the
-<code>future</code> package (and any package required by the futures) installed.
+<p>The cluster must be an existing interactive cluster with R available, access
+to the Unity Catalog Volume through the <code>/Volumes</code> FUSE mount, and the
+<code>future</code> package (and any package required by the futures) installed. If the
+cluster is stopped (<code>TERMINATED</code>), it is started automatically and the
+backend waits until it is running (<code>future.dbricks.auto_start = FALSE</code>
+disables this; see <code>future.dbricks.start.timeout</code> and
+<code>future.dbricks.start.poll.interval</code>).
 Each execution context is an R process on the cluster driver, so <code>workers</code>
 controls driver-side parallelism and does not use the cluster worker nodes.</p>
 <p>By default, packages are loaded from a versioned directory inside

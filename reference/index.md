@@ -18,3 +18,12 @@ Check cluster versions and install packages into the volume library.
   : Check the Databricks cluster environment
 - [`dbricks_install_packages()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.md)
   : Install R packages into the volume library
+- [`dbricks_install_system_libs()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_system_libs.md)
+  : Install system libraries on a Databricks cluster
+
+## Persistent R sessions
+
+Keep large R objects on the cluster and retrieve small results or plots.
+
+- [`dbricks_session()`](https://zeehio.github.io/future.dbricks/reference/dbricks_session.md)
+  : Persistent R session on a Databricks cluster

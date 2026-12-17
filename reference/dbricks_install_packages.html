@@ -62,7 +62,8 @@ package library in a Unity Catalog Volume.</p>
 <dl><dt id="arg-cluster-id">cluster_id<a class="anchor" aria-label="anchor" href="#arg-cluster-id"></a></dt>
 <dd><p>Character scalar. The ID or exact name of an interactive
 Databricks cluster. If a name matches several clusters, an error lists the
-matching IDs.</p></dd>
+matching IDs. A stopped (<code>TERMINATED</code>) cluster is started automatically
+unless <code>options(future.dbricks.auto_start = FALSE)</code> is set.</p></dd>
 
 
 <dt id="arg-lib-dir">lib_dir<a class="anchor" aria-label="anchor" href="#arg-lib-dir"></a></dt>

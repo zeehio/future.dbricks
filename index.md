@@ -30,10 +30,14 @@ flexibility on the R code being executed.
 
 ## Requirements
 
-- An existing, running, interactive (all-purpose) Databricks cluster
-  with R available. A Databricks Runtime LTS is recommended.
-  `cluster_id` accepts either the cluster ID or its exact cluster name;
-  if a name matches several clusters, an error lists the matching IDs.
+- An existing, interactive (all-purpose) Databricks cluster with R
+  available. A Databricks Runtime LTS is recommended. `cluster_id`
+  accepts either the cluster ID or its exact cluster name; if a name
+  matches several clusters, an error lists the matching IDs. If the
+  cluster is stopped (`TERMINATED`), `future.dbricks` starts it
+  automatically and waits until it is running; disable this with
+  `options(future.dbricks.auto_start = FALSE)`. Starting a cluster may
+  incur cloud costs.
 - Access to a writable directory in a Unity Catalog Volume from the
   Databricks cluster (through `/Volumes`), and from the local R session
   (through the Databricks API, via brickster).
@@ -85,10 +89,10 @@ value(f)
 plan(sequential)
 ```
 
-`volume_dir` must already exist and be writable. The backend checks that
-the cluster is `RUNNING` and that `volume_dir` is writable on first use,
-and checks local/cluster R (major.minor), `future`, and the packages
-required by each future. `lib_dir` defaults to
+`volume_dir` must already exist and be writable. On first use the
+backend starts the cluster if it is stopped, checks that `volume_dir` is
+writable, and checks local/cluster R (major.minor), `future`, and the
+packages required by each future. `lib_dir` defaults to
 `file.path(volume_dir, "r-libs")`; set it to `NULL` to use only cluster
 libraries.
 
@@ -149,8 +153,27 @@ dbricks_install_packages(
 ```
 
 Bioconductor packages with compiled code may require system libraries on
-the cluster nodes; install those through cluster configuration or init
-scripts.
+the cluster nodes. Use
+[`dbricks_install_system_libs()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_system_libs.md)
+to install a broad set of apt build tools and development libraries on a
+running cluster driver (pass `packages` to install your own apt
+packages). It resolves common Ubuntu package-name aliases (for example
+`libtiff5-dev` to `libtiff-dev`) and reports unavailable packages
+instead of failing the whole install. For persistence across cluster
+restarts, put the `apt-get` commands in a cluster init script or custom
+container image.
+
+``` r
+
+# Install the common apt build tools and development libraries
+dbricks_install_system_libs(cluster_id = "0123-456789-abcdef")
+
+# Or install specific apt packages
+dbricks_install_system_libs(
+  cluster_id = "0123-456789-abcdef",
+  packages = c("pandoc", "libtiff5-dev")
+)
+```
 
 ### Checking the environment
 
@@ -172,6 +195,47 @@ mismatches warn, error, or are ignored; package version differences
 during launch warn by default and can be configured with
 `options(future.dbricks.package_version_policy = "warning")` (`"error"`
 or `"ignore"` are also accepted).
+
+## Persistent remote R sessions
+
+For large objects such as a Seurat dataset on a high-memory cluster
+driver, use
+[`dbricks_session()`](https://zeehio.github.io/future.dbricks/reference/dbricks_session.md)
+to keep a persistent R execution context on the cluster and retrieve
+only small results or plots:
+
+``` r
+
+sess <- dbricks_session(
+  cluster_id = "0123-456789-abcdef",
+  volume_dir = "/Volumes/main/default/futures",
+  lib_dir = "/Volumes/main/default/futures/r-libs"
+)
+
+sess$run({
+  library(Seurat)
+  sc <- readRDS("/Volumes/main/default/futures/pbmc3k.rds")
+  sc <- NormalizeData(sc, verbose = FALSE)
+  invisible(NULL)
+})
+
+sess$run(dim(sc))
+plot_path <- sess$plot(DimPlot(sc), file = "umap.png")
+sess$save("sc", "/Volumes/main/default/futures/pbmc3k_processed.rds")
+sess$close()
+```
+
+The session supports
+[`run()`](https://future.futureverse.org/reference/run.html),
+[`get()`](https://rdrr.io/r/base/get.html), `put()`,
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) (PNG, PDF, or
+SVG downloaded to a local file),
+[`save()`](https://rdrr.io/r/base/save.html)/[`load()`](https://rdrr.io/r/base/load.html)
+to the volume, and [`close()`](https://rdrr.io/r/base/connections.html).
+Calls time out after 1800 seconds by default; use `timeout = Inf` or
+`NULL` (or set `future.dbricks.session.timeout`) to disable the timeout.
+See the “Remote persistent R sessions” vignette for a complete Seurat
+workflow.
 
 ## Parallel maps with furrr / future.apply
 
@@ -248,6 +312,14 @@ of hitting the API again. These are configurable:
   `future.dbricks.retry.delay` (default `0.5`) control retries with
   exponential backoff for idempotent API calls. A future that may have
   started is never re-executed automatically.
+- `future.dbricks.auto_start` (default `TRUE`),
+  `future.dbricks.start.timeout` (default `1800` seconds), and
+  `future.dbricks.start.poll.interval` (default `5` seconds) control
+  automatic starting of a stopped cluster.
+- `future.dbricks.session.timeout` (default `1800` seconds; `Inf` or
+  `NULL` disables it) controls the maximum wait for a
+  [`dbricks_session()`](https://zeehio.github.io/future.dbricks/reference/dbricks_session.md)
+  call.
 
 Invalid values fall back to the defaults with a warning. `cancel(f)`
 releases the worker and context for both `interrupt = TRUE` and

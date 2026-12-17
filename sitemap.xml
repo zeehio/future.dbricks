@@ -4,6 +4,7 @@
 <url><loc>https://zeehio.github.io/future.dbricks/LICENSE.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/articles/future.dbricks.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/articles/index.html</loc></url>
+<url><loc>https://zeehio.github.io/future.dbricks/articles/remote-session.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/articles/shiny.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/authors.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/index.html</loc></url>
@@ -12,6 +13,8 @@
 <url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_close.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_cluster.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.html</loc></url>
+<url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_install_system_libs.html</loc></url>
+<url><loc>https://zeehio.github.io/future.dbricks/reference/dbricks_session.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/reference/future.dbricks-package.html</loc></url>
 <url><loc>https://zeehio.github.io/future.dbricks/reference/index.html</loc></url>
 </urlset>

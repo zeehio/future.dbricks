@@ -106,12 +106,16 @@ for example:
 `plan(dbricks_cluster, cluster_id = "...", volume_dir = "/Volumes/c/s/v/futures", workers = 4)`.
 Do not call `dbricks_cluster()` directly.
 
-The cluster must already be running and must have R available, access to
-the Unity Catalog Volume through the `/Volumes` FUSE mount, and the
-`future` package (and any package required by the futures) installed.
-Each execution context is an R process on the cluster driver, so
-`workers` controls driver-side parallelism and does not use the cluster
-worker nodes.
+The cluster must be an existing interactive cluster with R available,
+access to the Unity Catalog Volume through the `/Volumes` FUSE mount,
+and the `future` package (and any package required by the futures)
+installed. If the cluster is stopped (`TERMINATED`), it is started
+automatically and the backend waits until it is running
+(`future.dbricks.auto_start = FALSE` disables this; see
+`future.dbricks.start.timeout` and
+`future.dbricks.start.poll.interval`). Each execution context is an R
+process on the cluster driver, so `workers` controls driver-side
+parallelism and does not use the cluster worker nodes.
 
 By default, packages are loaded from a versioned directory inside
 `volume_dir`, such as

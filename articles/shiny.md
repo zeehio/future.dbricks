@@ -34,10 +34,10 @@ plan(
 
 Choose `workers` according to how many long-running tasks the app should
 run at once on the cluster driver. They are shared by all Shiny sessions
-in the app, not one pool per user. The first future checks the cluster
-is running, that the volume is writable, the local/cluster R and
-`future` versions, and that the packages required by each future are
-installed. Install missing packages ahead of time with
+in the app, not one pool per user. The first future starts the cluster
+if it is stopped, checks that the volume is writable, the local/cluster
+R and `future` versions, and that the packages required by each future
+are installed. Install missing packages ahead of time with
 [`dbricks_install_packages()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_packages.md)
 (including `bioc = TRUE` for Bioconductor packages and
 [`dbricks_check_env()`](https://zeehio.github.io/future.dbricks/reference/dbricks_check_env.md)

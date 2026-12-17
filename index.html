@@ -65,7 +65,7 @@
 <h2 id="requirements">Requirements<a class="anchor" aria-label="anchor" href="#requirements"></a>
 </h2>
 <ul>
-<li>An existing, running, interactive (all-purpose) Databricks cluster with R available. A Databricks Runtime LTS is recommended. <code>cluster_id</code> accepts either the cluster ID or its exact cluster name; if a name matches several clusters, an error lists the matching IDs.</li>
+<li>An existing, interactive (all-purpose) Databricks cluster with R available. A Databricks Runtime LTS is recommended. <code>cluster_id</code> accepts either the cluster ID or its exact cluster name; if a name matches several clusters, an error lists the matching IDs. If the cluster is stopped (<code>TERMINATED</code>), <code>future.dbricks</code> starts it automatically and waits until it is running; disable this with <code>options(future.dbricks.auto_start = FALSE)</code>. Starting a cluster may incur cloud costs.</li>
 <li>Access to a writable directory in a Unity Catalog Volume from the Databricks cluster (through <code>/Volumes</code>), and from the local R session (through the Databricks API, via brickster).</li>
 <li>Local and cluster R versions should match in <code>major.minor</code>. The package checks this before running futures and warns (or stops, depending on <code>r_version_policy</code>) when they differ.</li>
 <li>The <code>future</code> package (&gt;= 1.83.0) must be available on the cluster with the same version as locally. Use <code><a href="reference/dbricks_install_packages.html">dbricks_install_packages()</a></code> to install it into the volume library, or install it as a cluster library.</li>
@@ -103,7 +103,7 @@
 <span><span class="fu"><a href="https://future.futureverse.org/reference/value.html" class="external-link">value</a></span><span class="op">(</span><span class="va">f</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span><span class="va">sequential</span><span class="op">)</span></span></code></pre></div>
-<p><code>volume_dir</code> must already exist and be writable. The backend checks that the cluster is <code>RUNNING</code> and that <code>volume_dir</code> is writable on first use, and checks local/cluster R (major.minor), <code>future</code>, and the packages required by each future. <code>lib_dir</code> defaults to <code>file.path(volume_dir, "r-libs")</code>; set it to <code>NULL</code> to use only cluster libraries.</p>
+<p><code>volume_dir</code> must already exist and be writable. On first use the backend starts the cluster if it is stopped, checks that <code>volume_dir</code> is writable, and checks local/cluster R (major.minor), <code>future</code>, and the packages required by each future. <code>lib_dir</code> defaults to <code>file.path(volume_dir, "r-libs")</code>; set it to <code>NULL</code> to use only cluster libraries.</p>
 </div>
 <div class="section level2">
 <h2 id="package-library-on-the-uc-volume">Package library on the UC volume<a class="anchor" aria-label="anchor" href="#package-library-on-the-uc-volume"></a>
@@ -135,12 +135,21 @@
 <span>  repos <span class="op">=</span> <span class="st">"https://p3m.dev/cran/latest"</span>,</span>
 <span>  bioc <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>Bioconductor packages with compiled code may require system libraries on the cluster nodes; install those through cluster configuration or init scripts.</p>
+<p>Bioconductor packages with compiled code may require system libraries on the cluster nodes. Use <code><a href="reference/dbricks_install_system_libs.html">dbricks_install_system_libs()</a></code> to install a broad set of apt build tools and development libraries on a running cluster driver (pass <code>packages</code> to install your own apt packages). It resolves common Ubuntu package-name aliases (for example <code>libtiff5-dev</code> to <code>libtiff-dev</code>) and reports unavailable packages instead of failing the whole install. For persistence across cluster restarts, put the <code>apt-get</code> commands in a cluster init script or custom container image.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Install the common apt build tools and development libraries</span></span>
+<span><span class="fu"><a href="reference/dbricks_install_system_libs.html">dbricks_install_system_libs</a></span><span class="op">(</span>cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Or install specific apt packages</span></span>
+<span><span class="fu"><a href="reference/dbricks_install_system_libs.html">dbricks_install_system_libs</a></span><span class="op">(</span></span>
+<span>  cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span>,</span>
+<span>  packages <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pandoc"</span>, <span class="st">"libtiff5-dev"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="checking-the-environment">Checking the environment<a class="anchor" aria-label="anchor" href="#checking-the-environment"></a>
 </h3>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/dbricks_check_env.html">dbricks_check_env</a></span><span class="op">(</span></span>
 <span>  cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span>,</span>
 <span>  lib_dir <span class="op">=</span> <span class="va">lib_dir</span>,</span>
@@ -150,9 +159,33 @@
 </div>
 </div>
 <div class="section level2">
+<h2 id="persistent-remote-r-sessions">Persistent remote R sessions<a class="anchor" aria-label="anchor" href="#persistent-remote-r-sessions"></a>
+</h2>
+<p>For large objects such as a Seurat dataset on a high-memory cluster driver, use <code><a href="reference/dbricks_session.html">dbricks_session()</a></code> to keep a persistent R execution context on the cluster and retrieve only small results or plots:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sess</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/dbricks_session.html">dbricks_session</a></span><span class="op">(</span></span>
+<span>  cluster_id <span class="op">=</span> <span class="st">"0123-456789-abcdef"</span>,</span>
+<span>  volume_dir <span class="op">=</span> <span class="st">"/Volumes/main/default/futures"</span>,</span>
+<span>  lib_dir <span class="op">=</span> <span class="st">"/Volumes/main/default/futures/r-libs"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">sess</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="op">{</span></span>
+<span>  <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://satijalab.org/seurat" class="external-link">Seurat</a></span><span class="op">)</span></span>
+<span>  <span class="va">sc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="st">"/Volumes/main/default/futures/pbmc3k.rds"</span><span class="op">)</span></span>
+<span>  <span class="va">sc</span> <span class="op">&lt;-</span> <span class="fu">NormalizeData</span><span class="op">(</span><span class="va">sc</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="cn">NULL</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">sess</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">sc</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">plot_path</span> <span class="op">&lt;-</span> <span class="va">sess</span><span class="op">$</span><span class="fu">plot</span><span class="op">(</span><span class="fu">DimPlot</span><span class="op">(</span><span class="va">sc</span><span class="op">)</span>, file <span class="op">=</span> <span class="st">"umap.png"</span><span class="op">)</span></span>
+<span><span class="va">sess</span><span class="op">$</span><span class="fu">save</span><span class="op">(</span><span class="st">"sc"</span>, <span class="st">"/Volumes/main/default/futures/pbmc3k_processed.rds"</span><span class="op">)</span></span>
+<span><span class="va">sess</span><span class="op">$</span><span class="fu">close</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<p>The session supports <code><a href="https://future.futureverse.org/reference/run.html" class="external-link">run()</a></code>, <code><a href="https://rdrr.io/r/base/get.html" class="external-link">get()</a></code>, <code>put()</code>, <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> (PNG, PDF, or SVG downloaded to a local file), <code><a href="https://rdrr.io/r/base/save.html" class="external-link">save()</a></code>/<code><a href="https://rdrr.io/r/base/load.html" class="external-link">load()</a></code> to the volume, and <code><a href="https://rdrr.io/r/base/connections.html" class="external-link">close()</a></code>. Calls time out after 1800 seconds by default; use <code>timeout = Inf</code> or <code>NULL</code> (or set <code>future.dbricks.session.timeout</code>) to disable the timeout. See the “Remote persistent R sessions” vignette for a complete Seurat workflow.</p>
+</div>
+<div class="section level2">
 <h2 id="parallel-maps-with-furrr--futureapply">Parallel maps with furrr / future.apply<a class="anchor" aria-label="anchor" href="#parallel-maps-with-furrr--futureapply"></a>
 </h2>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/futureverse/furrr" class="external-link">furrr</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span></span>
@@ -175,7 +208,7 @@
 <h3 id="progress-updates-and-immediate-conditions">Progress updates and immediate conditions<a class="anchor" aria-label="anchor" href="#progress-updates-and-immediate-conditions"></a>
 </h3>
 <p>Conditions that inherit from <code>"immediateCondition"</code> (for example progress messages from <code>progressr</code>) are relayed while the future is still running, before <code><a href="https://future.futureverse.org/reference/value.html" class="external-link">value()</a></code> returns. The worker writes them through a shared inbox directory <code>.future-dbricks-conditions-*</code> inside <code>volume_dir</code>; the client collects, signals, and removes them during polling. This is enabled by default; set <code>immediate_conditions = FALSE</code> to disable it and avoid the extra volume listing calls. The inbox is removed by <code>plan(sequential)</code>/<code><a href="reference/dbricks_close.html">dbricks_close()</a></code>, and pending files for a future are removed when it is cancelled or times out.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://progressr.futureverse.org" class="external-link">progressr</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://progressr.futureverse.org/reference/with_progress.html" class="external-link">with_progress</a></span><span class="op">(</span><span class="op">{</span></span>
@@ -200,6 +233,10 @@
 <code>future.wait.timeout</code> (default 30 days) controls how long <code><a href="https://future.futureverse.org/reference/result.html" class="external-link">result()</a></code> waits before timing out. On timeout the remote command is cancelled, the context is destroyed, and the run directory is cleaned up.</li>
 <li>
 <code>future.dbricks.retries</code> (default <code>3</code>) and <code>future.dbricks.retry.delay</code> (default <code>0.5</code>) control retries with exponential backoff for idempotent API calls. A future that may have started is never re-executed automatically.</li>
+<li>
+<code>future.dbricks.auto_start</code> (default <code>TRUE</code>), <code>future.dbricks.start.timeout</code> (default <code>1800</code> seconds), and <code>future.dbricks.start.poll.interval</code> (default <code>5</code> seconds) control automatic starting of a stopped cluster.</li>
+<li>
+<code>future.dbricks.session.timeout</code> (default <code>1800</code> seconds; <code>Inf</code> or <code>NULL</code> disables it) controls the maximum wait for a <code><a href="reference/dbricks_session.html">dbricks_session()</a></code> call.</li>
 </ul>
 <p>Invalid values fall back to the defaults with a warning. <code>cancel(f)</code> releases the worker and context for both <code>interrupt = TRUE</code> and <code>interrupt = FALSE</code>. Dead execution contexts are detected when reused and replaced. <code>future</code> timeout, cancellation, and <code><a href="reference/dbricks_close.html">dbricks_close()</a></code> all release the associated contexts and clean up temporary volume files.</p>
 </div>
@@ -207,7 +244,7 @@
 <h3 id="lifecycle-and-cleanup">Lifecycle and cleanup<a class="anchor" aria-label="anchor" href="#lifecycle-and-cleanup"></a>
 </h3>
 <p>Execution contexts are pooled and reused between futures. Destroy them with <code>plan(sequential)</code> or explicitly:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">backend</span> <span class="op">&lt;-</span> <span class="fu">future</span><span class="fu">::</span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span><span class="st">"backend"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/dbricks_close.html">dbricks_close</a></span><span class="op">(</span><span class="va">backend</span><span class="op">)</span></span></code></pre></div>
 <p>The backend also registers a finalizer to destroy its contexts on exit.</p>

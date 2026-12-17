@@ -14,13 +14,20 @@ by Databricks, Inc.
 
 ## Requirements
 
-You need an existing, running, interactive (all-purpose) Databricks
-cluster with R available (a Databricks Runtime LTS is recommended),
-access to a writable directory in a Unity Catalog Volume, Databricks
-credentials configured for
-[brickster](https://github.com/databrickslabs/brickster) (for example
-`DATABRICKS_HOST` and `DATABRICKS_TOKEN`), and the `future` package (\>=
-1.83.0) installed on the cluster with the same version as locally.
+You need an existing, interactive (all-purpose) Databricks cluster with
+R available (a Databricks Runtime LTS is recommended), access to a
+writable directory in a Unity Catalog Volume, Databricks credentials
+configured for [brickster](https://github.com/databrickslabs/brickster)
+(for example `DATABRICKS_HOST` and `DATABRICKS_TOKEN`), and the `future`
+package (\>= 1.83.0) installed on the cluster with the same version as
+locally.
+
+If the cluster is stopped (`TERMINATED`), `future.dbricks` starts it
+automatically and waits until it is running. Set
+`options(future.dbricks.auto_start = FALSE)` to disable this (starting a
+cluster may incur cloud costs). The wait timeout and polling interval
+are controlled by `future.dbricks.start.timeout` (default 1800 seconds)
+and `future.dbricks.start.poll.interval` (default 5 seconds).
 
 The cluster R version should match your local R version in
 `major.minor`. By default the backend warns if they differ
@@ -59,11 +66,11 @@ f <- future({
 value(f)
 ```
 
-The first future checks that the cluster is running, that `volume_dir`
-is writable, resolves the versioned package library, and verifies that
-the packages needed by the future are available. Contexts are pooled and
-reused between futures; dead contexts are replaced when detected. Check
-the environment at any time with
+The first future starts the cluster if it is stopped, checks that
+`volume_dir` is writable, resolves the versioned package library, and
+verifies that the packages needed by the future are available. Contexts
+are pooled and reused between futures; dead contexts are replaced when
+detected. Check the environment at any time with
 [`dbricks_check_env()`](https://zeehio.github.io/future.dbricks/reference/dbricks_check_env.md):
 
 ``` r
@@ -183,6 +190,25 @@ dbricks_install_packages(
 
 Bioconductor packages with compiled code may require system libraries on
 the cluster nodes.
+[`dbricks_install_system_libs()`](https://zeehio.github.io/future.dbricks/reference/dbricks_install_system_libs.md)
+installs a broad set of apt build tools and development libraries on the
+running cluster driver; pass `packages = c(...)` to install other apt
+packages. Common Ubuntu name variants are resolved automatically and
+unavailable packages are reported. For persistence across cluster
+restarts, add the same `apt-get` commands to a cluster init script or
+custom container image.
+
+``` r
+
+# Install the common apt build tools and development libraries
+dbricks_install_system_libs(cluster_id = "0123-456789-abcdef")
+
+# Or install specific apt packages
+dbricks_install_system_libs(
+  cluster_id = "0123-456789-abcdef",
+  packages = c("pandoc", "libtiff5-dev")
+)
+```
 
 Check the environment and package availability with
 [`dbricks_check_env()`](https://zeehio.github.io/future.dbricks/reference/dbricks_check_env.md).
@@ -210,6 +236,10 @@ its own backoff. The relevant options are:
 - `future.dbricks.retries` and `future.dbricks.retry.delay` for
   transient API retries (idempotent calls only; a future is never
   automatically re-executed);
+- `future.dbricks.auto_start` (default `TRUE`),
+  `future.dbricks.start.timeout` (default `1800` seconds), and
+  `future.dbricks.start.poll.interval` (default `5` seconds) for
+  starting a stopped cluster;
 - `future.dbricks.package_version_policy`.
 
 Invalid values fall back to safe defaults with a warning. On timeout,
