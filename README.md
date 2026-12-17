@@ -1,21 +1,25 @@
 # future.dbricks
 
-*Unofficial community project; not affiliated with or endorsed by Databricks, Inc.*
-
 [![R-CMD-check](https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml)
 [![Coverage report](https://zeehio.github.io/future.dbricks/coverage/badge.svg)](https://zeehio.github.io/future.dbricks/coverage/index.html)
 [![pkgdown documentation](https://img.shields.io/badge/docs-pkgdown-blue.svg)](https://zeehio.github.io/future.dbricks/index.html)
 
 `{future.dbricks}` implements the [Future API](https://future.futureverse.org/)
-on top of the Databricks Command Execution API, using
+on top of the Databricks Command Execution API, on an interactive cluster, using
 [`{brickster}`](https://databrickslabs.github.io/brickster/).
+
+## Disclaimer
+
+This is not an official databricks package. I, the author of this package, am not affiliated to Databricks. My capacity to support this package is very limited or none. I may review issues and pull requests but I won't commit to timelines or features.
+
+## Introduction
 
 Each future is evaluated in an R execution context of an existing interactive
 Databricks cluster. The future payload and result are exchanged as RDS files
 through a directory in a Unity Catalog Volume. Execution contexts are R
 processes on the cluster **driver**: the `workers` argument controls
-driver-side parallelism and does not use the worker nodes of the cluster. Spark
-is not involved.
+driver-side parallelism and does not use the Spark worker nodes of the cluster. Spark
+is not involved to have full flexibility on the R code being executed.
 
 ## Requirements
 
@@ -23,8 +27,8 @@ is not involved.
   available. A Databricks Runtime LTS is recommended. `cluster_id` accepts
   either the cluster ID or its exact cluster name; if a name matches several
   clusters, an error lists the matching IDs.
-- Access to a writable directory in a Unity Catalog Volume from the cluster
-  (through the `/Volumes` FUSE mount), and from the local R session.
+- Access to a writable directory in a Unity Catalog Volume from the Databricks cluster
+  (through `/Volumes`), and from the local R session (through the Databricks API, via brickster).
 - Local and cluster R versions should match in `major.minor`. The package checks
   this before running futures and warns (or stops, depending on
   `r_version_policy`) when they differ.
@@ -32,17 +36,17 @@ is not involved.
   same version as locally. Use `dbricks_install_packages()` to install it into the
   volume library, or install it as a cluster library.
 - Databricks credentials available to `{brickster}` (for example,
-  `DATABRICKS_HOST` and `DATABRICKS_TOKEN`).
+  `DATABRICKS_HOST` and `DATABRICKS_TOKEN`, or through Posit Workbench Databricks integration).
 
 ## Installation
 
 ```r
-# The repository is currently private; use remotes or devtools with a
-# configured GitHub token.
 remotes::install_github("zeehio/future.dbricks")
 ```
 
 ## Quick start
+
+Execute a simple addition on a remote cluster:
 
 ```r
 library(future)
@@ -73,7 +77,7 @@ local/cluster R (major.minor), `future`, and the packages required by each
 future. `lib_dir` defaults to `file.path(volume_dir, "r-libs")`; set it to
 `NULL` to use only cluster libraries.
 
-## Package library on the volume
+## Package library on the UC volume
 
 Packages needed by futures can be installed in a versioned directory on a Unity
 Catalog Volume. The suffix combines the Databricks Runtime version and the
@@ -143,7 +147,7 @@ default and can be configured with
 `options(future.dbricks.package_version_policy = "warning")` (`"error"` or
 `"ignore"` are also accepted).
 
-### Parallel maps with furrr / future.apply
+## Parallel maps with furrr / future.apply
 
 ```r
 library(furrr)
@@ -156,13 +160,16 @@ plan(
   workers = 4
 )
 
+# parallelize 1+1, 2+1, 3+1, 4+1:
 future_map(1:4, \(x) x + 1)
 plan(sequential)
 ```
 
 `future.apply`, `progressr`, and other Future API consumers work the same way.
 
-## Progress updates and immediate conditions
+## Advanced
+
+### Progress updates and immediate conditions
 
 Conditions that inherit from `"immediateCondition"` (for example progress
 messages from `progressr`) are relayed while the future is still running,
@@ -186,7 +193,7 @@ with_progress({
 })
 ```
 
-## Polling, timeouts, cancellation, and retries
+### Polling, timeouts, cancellation, and retries
 
 Command status polling starts at 0.25 seconds and backs off by a factor of 1.5
 up to 5 seconds. Repeated `resolved()` calls within 0.25 seconds reuse the
@@ -211,7 +218,7 @@ Dead execution contexts are detected when reused and replaced. `future`
 timeout, cancellation, and `dbricks_close()` all release the associated contexts and
 clean up temporary volume files.
 
-## Lifecycle and cleanup
+### Lifecycle and cleanup
 
 Execution contexts are pooled and reused between futures. Destroy them with
 `plan(sequential)` or explicitly:
@@ -223,7 +230,7 @@ dbricks_close(backend)
 
 The backend also registers a finalizer to destroy its contexts on exit.
 
-## Compliance and tests
+### Compliance and tests
 
 The test suite includes simulated Databricks tests, ecosystem tests for
 `future.apply`, `furrr`, `progressr`, `seed = TRUE`, and a conformance subset of
