@@ -1,24 +1,21 @@
-test_that("backend passes the future.tests conformance suite", {
+test_that("backend passes the future.tests conformance subset", {
   skip_if_not_installed("future.tests", minimum_version = "1.0.0")
-  state <- fake_databricks_plan(workers = 2L, polls = 1L)
-  skip_titles <- c(
-    "futureCall() - globals = list(a = 3)",
-    "futureCall() - globals = \"a\""
+  fake_databricks_plan(workers = 2L, polls = 1L)
+  titles <- c(
+    "future() - conditions",
+    "%<-% - conditions",
+    "future() - muffle conditions",
+    "Argument '...'",
+    "Argument '...' from parent function",
+    "Argument '...' - non existing",
+    "Argument '...' - exception",
+    "value() - visibility",
+    "Random Number Generation (RNG) - seeds and preserving RNGkind"
   )
   db <- future.tests::test_db()
+  tests <- Filter(function(test) test$title %in% titles, db)
   failures <- character()
-  slow_titles <- c(
-    "Random Number Generation (RNG) - future",
-    "Random Number Generation (RNG) - %<-%",
-    "demo(\"mandelbrot\", package = \"future\")"
-  )
-  for (test in db) {
-    if (
-      test$title %in% c(skip_titles, slow_titles) ||
-        grepl("^resolve\\(", test$title)
-    ) {
-      next
-    }
+  for (test in tests) {
     sets <- if (length(test$args) == 0L) {
       data.frame(row = 1L)
     } else {

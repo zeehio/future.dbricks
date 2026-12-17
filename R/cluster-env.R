@@ -88,6 +88,87 @@ validate_volume_path <- function(path, arg) {
   path
 }
 
+list_all_clusters <- function() {
+  clusters <- list()
+  page_token <- NULL
+  repeat {
+    page <- retry_api(
+      brickster::db_cluster_list,
+      page_size = 100L,
+      page_token = page_token
+    )
+    if (length(page$clusters) > 0L) {
+      clusters <- c(clusters, page$clusters)
+    }
+    page_token <- page$next_page_token
+    if (is.null(page_token) || !nzchar(page_token)) {
+      break
+    }
+  }
+  clusters
+}
+
+resolve_cluster_id <- function(cluster_id) {
+  if (
+    !is.character(cluster_id) ||
+      length(cluster_id) != 1L ||
+      is.na(cluster_id) ||
+      !nzchar(cluster_id)
+  ) {
+    stop("`cluster_id` must be a non-empty cluster ID or cluster name.", call. = FALSE)
+  }
+  clusters <- list_all_clusters()
+  ids <- vapply(
+    clusters,
+    function(cluster) or_else(cluster[["cluster_id"]], NA_character_),
+    character(1)
+  )
+  names <- vapply(
+    clusters,
+    function(cluster) or_else(cluster[["cluster_name"]], NA_character_),
+    character(1)
+  )
+  if (cluster_id %in% ids) {
+    return(cluster_id)
+  }
+  matches <- which(!is.na(names) & names == cluster_id)
+  if (length(matches) == 1L) {
+    return(ids[matches[1L]])
+  }
+  if (length(matches) > 1L) {
+    states <- vapply(
+      clusters[matches],
+      function(cluster) or_else(cluster[["state"]], "unknown"),
+      character(1)
+    )
+    stop(
+      sprintf(
+        "Multiple Databricks clusters are named '%s': %s. Use a cluster ID instead.",
+        cluster_id,
+        paste(
+          sprintf("%s (%s)", ids[matches], states),
+          collapse = ", "
+        )
+      ),
+      call. = FALSE
+    )
+  }
+  found <- tryCatch(
+    retry_api(brickster::db_cluster_get, cluster_id),
+    error = function(e) NULL
+  )
+  if (!is.null(found)) {
+    return(or_else(found[["cluster_id"]], cluster_id))
+  }
+  stop(
+    sprintf(
+      "No Databricks cluster with ID or name '%s' was found.",
+      cluster_id
+    ),
+    call. = FALSE
+  )
+}
+
 cluster_runtime_label <- function(cluster_id) {
   cluster <- retry_api(brickster::db_cluster_get, cluster_id)
   state <- cluster$state
@@ -392,6 +473,7 @@ cluster_library_info <- function(
     packages = packages,
     context_id = context_id
   )
+  info$cluster_id <- cluster_id
   info$dbr <- dbr_label
   info$lib_dir_base <- lib_dir_base
   info$lib_dir <- lib_dir
@@ -552,8 +634,9 @@ compare_env_versions <- function(
 #' and check which requested packages are available in the cluster and in the
 #' versioned package library on the Unity Catalog Volume.
 #'
-#' @param cluster_id Character scalar. The ID of an interactive Databricks
-#'   cluster.
+#' @param cluster_id Character scalar. The ID or exact name of an interactive
+#'   Databricks cluster. If a name matches several clusters, an error lists the
+#'   matching IDs.
 #' @param lib_dir Character scalar or `NULL`. Base path in a Unity Catalog
 #'   Volume where R packages are installed, for example
 #'   `"/Volumes/main/default/r-libs"`. A version suffix such as
@@ -588,6 +671,7 @@ dbricks_check_env <- function(
   r_version_policy <- match.arg(r_version_policy)
   future_version_policy <- match.arg(future_version_policy)
   packages <- unique(as.character(packages))
+  cluster_id <- resolve_cluster_id(cluster_id)
   info <- cluster_library_info(
     cluster_id = cluster_id,
     lib_dir_base = lib_dir,
@@ -891,6 +975,7 @@ dbricks_install_packages <- function(
   if (!is.logical(bioc) || length(bioc) != 1L || is.na(bioc)) {
     stop("`bioc` must be TRUE or FALSE.", call. = FALSE)
   }
+  cluster_id <- resolve_cluster_id(cluster_id)
   lib_dir_base <- validate_volume_path(lib_dir, "lib_dir")
   info <- cluster_library_info(
     cluster_id = cluster_id,

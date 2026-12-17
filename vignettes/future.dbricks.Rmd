@@ -42,8 +42,10 @@ or `"ignore"`.
 
 ## Launching a future
 
-Use `dbricks_cluster` with `future::plan()`. `workers` is the maximum number of
-concurrent R contexts on the cluster driver:
+Use `dbricks_cluster` with `future::plan()`. `cluster_id` accepts either the
+cluster ID or its exact cluster name (if a name matches several clusters, an
+error lists the matching IDs). `workers` is the maximum number of concurrent R
+contexts on the cluster driver:
 
 ```{r basic}
 library(future)

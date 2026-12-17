@@ -129,8 +129,9 @@ poll_sleep_seconds <- function(backend, i) {
 #' options. Repeated calls to [future::resolved()] within 0.25 seconds use the
 #' cached non-terminal status (`future.dbricks.resolved.throttle`).
 #'
-#' @param cluster_id Character scalar. The ID of an interactive Databricks
-#'   cluster.
+#' @param cluster_id Character scalar. The ID or exact name of an interactive
+#'   Databricks cluster. If a name matches several clusters, an error lists the
+#'   matching IDs.
 #' @param volume_dir Character scalar. Path to an existing, writable directory
 #'   in a Unity Catalog Volume (for example, `"/Volumes/main/default/futures"`),
 #'   used to exchange inputs and results with the cluster.
@@ -458,6 +459,10 @@ refresh_backend_packages <- function(backend, packages = character()) {
 
 ensure_backend_env <- function(backend, future = NULL) {
   cache <- backend[["cache"]]
+  if (!isTRUE(cache$cluster_resolved)) {
+    backend[["cluster_id"]] <- resolve_cluster_id(backend[["cluster_id"]])
+    cache$cluster_resolved <- TRUE
+  }
   if (!isTRUE(cache$volume_checked)) {
     check_volume_dir(backend[["volume_dir"]])
     cache$volume_checked <- TRUE

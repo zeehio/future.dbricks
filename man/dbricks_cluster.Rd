@@ -32,8 +32,9 @@ DbricksFutureBackend(
 \item{...}{Additional arguments passed to \code{\link[future:FutureBackend]{future::FutureBackend()}}, or
 from \code{\link[future:plan]{future::plan()}} to the backend factory.}
 
-\item{cluster_id}{Character scalar. The ID of an interactive Databricks
-cluster.}
+\item{cluster_id}{Character scalar. The ID or exact name of an interactive
+Databricks cluster. If a name matches several clusters, an error lists the
+matching IDs.}
 
 \item{volume_dir}{Character scalar. Path to an existing, writable directory
 in a Unity Catalog Volume (for example, \code{"/Volumes/main/default/futures"}),

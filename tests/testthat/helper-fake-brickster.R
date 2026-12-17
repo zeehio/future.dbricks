@@ -23,6 +23,9 @@ new_fake_brickster <- function(
   state$inject_command_error <- FALSE
   state$spark_version <- spark_version
   state$cluster_state <- "RUNNING"
+  state$cluster_id <- "cluster-test"
+  state$cluster_name <- "test-cluster"
+  state$clusters <- NULL
   state$status_calls <- 0L
   state
 }
@@ -87,11 +90,30 @@ fake_rewrite_future_data_paths <- function(state, command) {
 fake_brickster_mocks <- function(state) {
   list(
     db_cluster_get = function(cluster_id, ...) {
+      if (
+        !identical(cluster_id, state$cluster_id) &&
+          !identical(cluster_id, state$cluster_name)
+      ) {
+        stop("Cluster not found: ", cluster_id)
+      }
       list(
-        cluster_id = cluster_id,
+        cluster_id = state$cluster_id,
+        cluster_name = state$cluster_name,
         spark_version = state$spark_version,
         state = state$cluster_state
       )
+    },
+    db_cluster_list = function(page_size = NULL, page_token = NULL, ...) {
+      clusters <- state$clusters
+      if (is.null(clusters)) {
+        clusters <- list(list(
+          cluster_id = state$cluster_id,
+          cluster_name = state$cluster_name,
+          spark_version = state$spark_version,
+          state = state$cluster_state
+        ))
+      }
+      list(clusters = clusters, next_page_token = NULL)
     },
     db_context_create = function(cluster_id, language = "r", ...) {
       state$contexts_created <- state$contexts_created + 1L

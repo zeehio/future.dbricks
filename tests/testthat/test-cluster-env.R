@@ -354,3 +354,62 @@ test_that("dbricks_install_packages validates bioc", {
     "`bioc` must be TRUE or FALSE"
   )
 })
+
+test_that("cluster can be resolved by ID or by exact name", {
+  state <- local_fake_brickster()
+  expect_equal(
+    future.dbricks:::resolve_cluster_id("cluster-test"),
+    "cluster-test"
+  )
+  expect_equal(
+    future.dbricks:::resolve_cluster_id("test-cluster"),
+    "cluster-test"
+  )
+  expect_error(
+    future.dbricks:::resolve_cluster_id("no-such-cluster"),
+    "No Databricks cluster"
+  )
+
+  state$clusters <- list(
+    list(
+      cluster_id = "c-1",
+      cluster_name = "dup",
+      state = "RUNNING",
+      spark_version = "17.3.x-scala2.12"
+    ),
+    list(
+      cluster_id = "c-2",
+      cluster_name = "dup",
+      state = "TERMINATED",
+      spark_version = "17.3.x-scala2.12"
+    )
+  )
+  expect_error(
+    future.dbricks:::resolve_cluster_id("dup"),
+    "Multiple Databricks clusters"
+  )
+})
+
+test_that("dbricks_check_env accepts a cluster name", {
+  state <- local_fake_brickster()
+  check <- dbricks_check_env(
+    cluster_id = "test-cluster",
+    lib_dir = "/Volumes/test/vol/futures/r-libs",
+    packages = "future"
+  )
+  expect_s3_class(check, "future_dbricks_env_check")
+  expect_equal(check$dbr, "DBR17.3")
+})
+
+test_that("backend accepts a cluster name", {
+  state <- local_fake_brickster()
+  withr::defer(future::plan(future::sequential))
+  future::plan(
+    future.dbricks::dbricks_cluster,
+    cluster_id = "test-cluster",
+    volume_dir = "/Volumes/test/vol/futures",
+    workers = 1L
+  )
+  f <- future::future(1 + 1)
+  expect_equal(future::value(f), 2)
+})
