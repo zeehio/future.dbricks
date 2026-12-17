@@ -14,8 +14,8 @@ export(DbricksFutureBackend)
 export(dbricks_check_env)
 export(dbricks_close)
 export(dbricks_cluster)
-export(dbricks_install_common_r_system_libs)
 export(dbricks_install_packages)
+export(dbricks_install_system_libs)
 importFrom(future,
   FutureBackend,
   FutureError,

@@ -142,7 +142,7 @@ parse_system_libs_output <- function(output) {
   do.call(rbind, rows)
 }
 
-#' Install common system libraries on a Databricks cluster
+#' Install system libraries on a Databricks cluster
 #'
 #' Install apt packages on the Databricks cluster driver so that R packages
 #' (including Bioconductor packages for bulk, single-cell, and spatial RNA-seq)
@@ -172,16 +172,16 @@ parse_system_libs_output <- function(output) {
 #' @seealso [dbricks_install_packages()], [dbricks_check_env()]
 #' @examples
 #' \dontrun{
-#' dbricks_install_common_r_system_libs(cluster_id = "0123-456789-abcdef")
+#' dbricks_install_system_libs(cluster_id = "0123-456789-abcdef")
 #'
 #' # Install your own apt packages using the same safe resolution
-#' dbricks_install_common_r_system_libs(
+#' dbricks_install_system_libs(
 #'   cluster_id = "0123-456789-abcdef",
 #'   packages = c("pandoc", "libtiff5-dev")
 #' )
 #' }
 #' @export
-dbricks_install_common_r_system_libs <- function(
+dbricks_install_system_libs <- function(
   cluster_id,
   packages = common_r_system_libs(),
   timeout = getOption("future.dbricks.system.timeout", 900),

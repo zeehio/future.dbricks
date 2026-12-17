@@ -1,4 +1,4 @@
-test_that("dbricks_install_common_r_system_libs sends safe Python apt script", {
+test_that("dbricks_install_system_libs sends safe Python apt script", {
   local_fake_brickster()
   captured <- list()
   testthat::local_mocked_bindings(
@@ -21,7 +21,7 @@ test_that("dbricks_install_common_r_system_libs sends safe Python apt script", {
   )
 
   expect_message(
-    res <- dbricks_install_common_r_system_libs(
+    res <- dbricks_install_system_libs(
       cluster_id = "test-cluster",
       packages = c("libtiff5-dev", "libxml2-dev"),
       timeout = 60
@@ -57,7 +57,7 @@ test_that("missing system packages follow on_missing", {
   )
 
   expect_warning(
-    res <- dbricks_install_common_r_system_libs(
+    res <- dbricks_install_system_libs(
       cluster_id = "test-cluster",
       packages = c("no-such-apt-pkg", "pandoc"),
       on_missing = "warn"
@@ -67,7 +67,7 @@ test_that("missing system packages follow on_missing", {
   expect_equal(res$status, "missing")
 
   expect_error(
-    dbricks_install_common_r_system_libs(
+    dbricks_install_system_libs(
       cluster_id = "test-cluster",
       packages = "no-such-apt-pkg",
       on_missing = "error"
@@ -76,7 +76,7 @@ test_that("missing system packages follow on_missing", {
   )
 
   expect_no_warning(
-    res2 <- dbricks_install_common_r_system_libs(
+    res2 <- dbricks_install_system_libs(
       cluster_id = "test-cluster",
       packages = "no-such-apt-pkg",
       on_missing = "ignore"
@@ -87,21 +87,21 @@ test_that("missing system packages follow on_missing", {
 
 test_that("system library packages are validated", {
   expect_error(
-    dbricks_install_common_r_system_libs(
+    dbricks_install_system_libs(
       cluster_id = "cluster-test",
       packages = character()
     ),
     "non-empty character vector"
   )
   expect_error(
-    dbricks_install_common_r_system_libs(
+    dbricks_install_system_libs(
       cluster_id = "cluster-test",
       packages = "libxml2-dev; rm -rf /"
     ),
     "Invalid apt package name"
   )
   expect_error(
-    dbricks_install_common_r_system_libs(
+    dbricks_install_system_libs(
       cluster_id = "cluster-test",
       packages = "pandoc",
       timeout = 0
