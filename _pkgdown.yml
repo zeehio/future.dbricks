@@ -21,3 +21,4 @@ articles:
     contents:
       - future.dbricks
       - shiny
+      - remote-session
