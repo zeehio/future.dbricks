@@ -49,10 +49,18 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="futuredbricks">future.dbricks<a class="anchor" aria-label="anchor" href="#futuredbricks"></a>
 </h1></div>
-<p><em>Unofficial community project; not affiliated with or endorsed by Databricks, Inc.</em></p>
 <p><a href="https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a> <a href="https://app.codecov.io/gh/zeehio/future.dbricks" class="external-link"><img src="https://codecov.io/gh/zeehio/future.dbricks/branch/main/graph/badge.svg" alt="Codecov test coverage"></a> <a href="https://zeehio.github.io/future.dbricks/index.html"><img src="https://img.shields.io/badge/docs-pkgdown-blue.svg" alt="pkgdown documentation"></a></p>
-<p><a href="https://github.com/zeehio/future.dbricks" class="external-link">future.dbricks</a> implements the <a href="https://future.futureverse.org/" class="external-link">Future API</a> on top of the Databricks Command Execution API, using <a href="https://databrickslabs.github.io/brickster/" class="external-link"><code>{brickster}</code></a>.</p>
+<p><a href="https://github.com/zeehio/future.dbricks" class="external-link">future.dbricks</a> implements the <a href="https://future.futureverse.org/" class="external-link">Future API</a> on top of the Databricks Command Execution API, on an interactive cluster, using <a href="https://databrickslabs.github.io/brickster/" class="external-link"><code>{brickster}</code></a>.</p>
+<div class="section level2">
+<h2 id="disclaimer">Disclaimer<a class="anchor" aria-label="anchor" href="#disclaimer"></a>
+</h2>
+<p>This is not an official databricks package. I, the author of this package, am not affiliated to Databricks. My capacity to support this package is very limited or none. I may review issues and pull requests but I won’t commit to timelines or features.</p>
+</div>
+<div class="section level2">
+<h2 id="introduction">Introduction<a class="anchor" aria-label="anchor" href="#introduction"></a>
+</h2>
 <p>Each future is evaluated in an R execution context of an existing interactive Databricks cluster. The future payload and result are exchanged as RDS files through a directory in a Unity Catalog Volume. Execution contexts are R processes on the cluster <strong>driver</strong>: the <code>workers</code> argument controls driver-side parallelism and does not use the worker nodes of the cluster. Spark is not involved.</p>
+</div>
 <div class="section level2">
 <h2 id="requirements">Requirements<a class="anchor" aria-label="anchor" href="#requirements"></a>
 </h2>
