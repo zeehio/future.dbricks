@@ -230,7 +230,7 @@ html.covr-dark .covr-report.covr-colors-51bd73cd{
 <tr class="never"><td class="num">21</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">TERMINAL_STATUSES &lt;- c("finished", "error", "cancelled", "canceled")</pre></td></tr>
 <tr class="never"><td class="num">22</td><td class="coverage"></td><td class="covr-source"><pre class="language-r"></pre></td></tr>
 <tr class="never"><td class="num">23</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">is_terminal_status &lt;- function(status) {</pre></td></tr>
-<tr class="covered"><td class="num">24</td><td class="coverage">403<em>x</em></td><td class="covr-source"><pre class="language-r">  !is.null(status) &amp;&amp; tolower(status) %in% TERMINAL_STATUSES</pre></td></tr>
+<tr class="covered"><td class="num">24</td><td class="coverage">405<em>x</em></td><td class="covr-source"><pre class="language-r">  !is.null(status) &amp;&amp; tolower(status) %in% TERMINAL_STATUSES</pre></td></tr>
 <tr class="never"><td class="num">25</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">}</pre></td></tr>
 <tr class="never"><td class="num">26</td><td class="coverage"></td><td class="covr-source"><pre class="language-r"></pre></td></tr>
 <tr class="never"><td class="num">27</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">resolve_poll_settings &lt;- function() {</pre></td></tr>
@@ -907,23 +907,23 @@ html.covr-dark .covr-report.covr-colors-51bd73cd{
 <tr class="never"><td class="num">698</td><td class="coverage"></td><td class="covr-source"><pre class="language-r"></pre></td></tr>
 <tr class="never"><td class="num">699</td><td class="coverage"></td><td class="covr-source"><pre class="language-r"># Query command status once; on terminal status release context + deregister.</pre></td></tr>
 <tr class="never"><td class="num">700</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">refresh_status &lt;- function(future, force = FALSE) {</pre></td></tr>
-<tr class="covered"><td class="num">701</td><td class="coverage">211<em>x</em></td><td class="covr-source"><pre class="language-r">  db &lt;- future[["db"]]</pre></td></tr>
-<tr class="covered"><td class="num">702</td><td class="coverage">211<em>x</em></td><td class="covr-source"><pre class="language-r">  if (is.null(db)) {</pre></td></tr>
+<tr class="covered"><td class="num">701</td><td class="coverage">213<em>x</em></td><td class="covr-source"><pre class="language-r">  db &lt;- future[["db"]]</pre></td></tr>
+<tr class="covered"><td class="num">702</td><td class="coverage">213<em>x</em></td><td class="covr-source"><pre class="language-r">  if (is.null(db)) {</pre></td></tr>
 <tr class="missed"><td class="num">703</td><td class="coverage">!</td><td class="covr-source"><pre class="language-r">    return(NA_character_)</pre></td></tr>
 <tr class="never"><td class="num">704</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">  }</pre></td></tr>
-<tr class="covered"><td class="num">705</td><td class="coverage">211<em>x</em></td><td class="covr-source"><pre class="language-r">  if (isTRUE(db$terminal)) {</pre></td></tr>
+<tr class="covered"><td class="num">705</td><td class="coverage">213<em>x</em></td><td class="covr-source"><pre class="language-r">  if (isTRUE(db$terminal)) {</pre></td></tr>
 <tr class="covered"><td class="num">706</td><td class="coverage">6<em>x</em></td><td class="covr-source"><pre class="language-r">    return(db$status)</pre></td></tr>
 <tr class="never"><td class="num">707</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">  }</pre></td></tr>
-<tr class="covered"><td class="num">708</td><td class="coverage">205<em>x</em></td><td class="covr-source"><pre class="language-r">  backend &lt;- future[["backend"]]</pre></td></tr>
-<tr class="covered"><td class="num">709</td><td class="coverage">205<em>x</em></td><td class="covr-source"><pre class="language-r">  now &lt;- Sys.time()</pre></td></tr>
-<tr class="covered"><td class="num">710</td><td class="coverage">205<em>x</em></td><td class="covr-source"><pre class="language-r">  throttle &lt;- or_else(backend[["resolved.throttle"]], 0)</pre></td></tr>
-<tr class="covered"><td class="num">711</td><td class="coverage">205<em>x</em></td><td class="covr-source"><pre class="language-r">  last_poll &lt;- future[[".dbricks_last_status_poll"]]</pre></td></tr>
-<tr class="covered"><td class="num">712</td><td class="coverage">205<em>x</em></td><td class="covr-source"><pre class="language-r">  if (!isTRUE(force) &amp;&amp; throttle &gt; 0 &amp;&amp; !is.null(last_poll)) {</pre></td></tr>
-<tr class="covered"><td class="num">713</td><td class="coverage">119<em>x</em></td><td class="covr-source"><pre class="language-r">    elapsed &lt;- as.numeric(difftime(now, last_poll, units = "secs"))</pre></td></tr>
-<tr class="covered"><td class="num">714</td><td class="coverage">119<em>x</em></td><td class="covr-source"><pre class="language-r">    if (elapsed &lt; throttle) {</pre></td></tr>
-<tr class="covered"><td class="num">715</td><td class="coverage">109<em>x</em></td><td class="covr-source"><pre class="language-r">      cached &lt;- future[[".dbricks_cached_status"]]</pre></td></tr>
-<tr class="covered"><td class="num">716</td><td class="coverage">109<em>x</em></td><td class="covr-source"><pre class="language-r">      if (!is.null(cached)) {</pre></td></tr>
-<tr class="covered"><td class="num">717</td><td class="coverage">109<em>x</em></td><td class="covr-source"><pre class="language-r">        return(cached)</pre></td></tr>
+<tr class="covered"><td class="num">708</td><td class="coverage">207<em>x</em></td><td class="covr-source"><pre class="language-r">  backend &lt;- future[["backend"]]</pre></td></tr>
+<tr class="covered"><td class="num">709</td><td class="coverage">207<em>x</em></td><td class="covr-source"><pre class="language-r">  now &lt;- Sys.time()</pre></td></tr>
+<tr class="covered"><td class="num">710</td><td class="coverage">207<em>x</em></td><td class="covr-source"><pre class="language-r">  throttle &lt;- or_else(backend[["resolved.throttle"]], 0)</pre></td></tr>
+<tr class="covered"><td class="num">711</td><td class="coverage">207<em>x</em></td><td class="covr-source"><pre class="language-r">  last_poll &lt;- future[[".dbricks_last_status_poll"]]</pre></td></tr>
+<tr class="covered"><td class="num">712</td><td class="coverage">207<em>x</em></td><td class="covr-source"><pre class="language-r">  if (!isTRUE(force) &amp;&amp; throttle &gt; 0 &amp;&amp; !is.null(last_poll)) {</pre></td></tr>
+<tr class="covered"><td class="num">713</td><td class="coverage">121<em>x</em></td><td class="covr-source"><pre class="language-r">    elapsed &lt;- as.numeric(difftime(now, last_poll, units = "secs"))</pre></td></tr>
+<tr class="covered"><td class="num">714</td><td class="coverage">121<em>x</em></td><td class="covr-source"><pre class="language-r">    if (elapsed &lt; throttle) {</pre></td></tr>
+<tr class="covered"><td class="num">715</td><td class="coverage">111<em>x</em></td><td class="covr-source"><pre class="language-r">      cached &lt;- future[[".dbricks_cached_status"]]</pre></td></tr>
+<tr class="covered"><td class="num">716</td><td class="coverage">111<em>x</em></td><td class="covr-source"><pre class="language-r">      if (!is.null(cached)) {</pre></td></tr>
+<tr class="covered"><td class="num">717</td><td class="coverage">111<em>x</em></td><td class="covr-source"><pre class="language-r">        return(cached)</pre></td></tr>
 <tr class="never"><td class="num">718</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">      }</pre></td></tr>
 <tr class="never"><td class="num">719</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">    }</pre></td></tr>
 <tr class="never"><td class="num">720</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">  }</pre></td></tr>
@@ -961,15 +961,15 @@ html.covr-dark .covr-report.covr-colors-51bd73cd{
 <tr class="never"><td class="num">752</td><td class="coverage"></td><td class="covr-source"><pre class="language-r"></pre></td></tr>
 <tr class="never"><td class="num">753</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">#' @export</pre></td></tr>
 <tr class="never"><td class="num">754</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">resolved.DbricksFuture &lt;- function(x, .signalEarly = TRUE, ...) {</pre></td></tr>
-<tr class="covered"><td class="num">755</td><td class="coverage">131<em>x</em></td><td class="covr-source"><pre class="language-r">  resolved &lt;- NextMethod()</pre></td></tr>
-<tr class="covered"><td class="num">756</td><td class="coverage">131<em>x</em></td><td class="covr-source"><pre class="language-r">  if (isTRUE(resolved)) {</pre></td></tr>
+<tr class="covered"><td class="num">755</td><td class="coverage">133<em>x</em></td><td class="covr-source"><pre class="language-r">  resolved &lt;- NextMethod()</pre></td></tr>
+<tr class="covered"><td class="num">756</td><td class="coverage">133<em>x</em></td><td class="covr-source"><pre class="language-r">  if (isTRUE(resolved)) {</pre></td></tr>
 <tr class="covered"><td class="num">757</td><td class="coverage">2<em>x</em></td><td class="covr-source"><pre class="language-r">    return(TRUE)</pre></td></tr>
 <tr class="never"><td class="num">758</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">  }</pre></td></tr>
-<tr class="covered"><td class="num">759</td><td class="coverage">129<em>x</em></td><td class="covr-source"><pre class="language-r">  if (x[["state"]] == "running") {</pre></td></tr>
-<tr class="covered"><td class="num">760</td><td class="coverage">129<em>x</em></td><td class="covr-source"><pre class="language-r">    resolved &lt;- is_terminal_status(refresh_status(x))</pre></td></tr>
+<tr class="covered"><td class="num">759</td><td class="coverage">131<em>x</em></td><td class="covr-source"><pre class="language-r">  if (x[["state"]] == "running") {</pre></td></tr>
+<tr class="covered"><td class="num">760</td><td class="coverage">131<em>x</em></td><td class="covr-source"><pre class="language-r">    resolved &lt;- is_terminal_status(refresh_status(x))</pre></td></tr>
 <tr class="never"><td class="num">761</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">  }</pre></td></tr>
 <tr class="covered"><td class="num">762</td><td class="coverage">4<em>x</em></td><td class="covr-source"><pre class="language-r">  if (.signalEarly &amp;&amp; resolved) import_future("signalEarly")(x, ...)</pre></td></tr>
-<tr class="covered"><td class="num">763</td><td class="coverage">129<em>x</em></td><td class="covr-source"><pre class="language-r">  resolved</pre></td></tr>
+<tr class="covered"><td class="num">763</td><td class="coverage">131<em>x</em></td><td class="covr-source"><pre class="language-r">  resolved</pre></td></tr>
 <tr class="never"><td class="num">764</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">}</pre></td></tr>
 <tr class="never"><td class="num">765</td><td class="coverage"></td><td class="covr-source"><pre class="language-r"></pre></td></tr>
 <tr class="never"><td class="num">766</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">#' @export</pre></td></tr>
