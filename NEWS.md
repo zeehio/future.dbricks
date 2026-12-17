@@ -14,5 +14,6 @@
 * Documentation includes two vignettes (getting started and Shiny), a pkgdown site configuration and workflow, and an R-CMD-check GitHub Actions workflow.
 * `dbricks_install_system_libs()` installs common apt build libraries on a running cluster driver (or user-supplied apt packages) with alias resolution for Ubuntu name variants and `on_missing` handling.
 * Stopped (`TERMINATED`) clusters are started automatically when used, waiting until they are running (`future.dbricks.auto_start = FALSE` disables this; `future.dbricks.start.timeout` and `future.dbricks.start.poll.interval` configure the wait).
+* `dbricks_session()` creates a persistent remote R session (R6 object) on the cluster driver, with `run()`, `get()`, `put()`, `plot()`, `save()`, `load()` and `close()` methods for keeping large objects remote and retrieving small results or PNG/PDF/SVG plots. The session timeout defaults to 1800 seconds (`future.dbricks.session.timeout`) and can be disabled with `Inf` or `NULL`.
 * `cluster_id` accepts either a Databricks cluster ID or its exact cluster name; ambiguous names fail with a list of matching IDs.
 * Package license is MIT.

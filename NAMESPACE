@@ -16,6 +16,8 @@ export(dbricks_close)
 export(dbricks_cluster)
 export(dbricks_install_packages)
 export(dbricks_install_system_libs)
+export(dbricks_session)
+importFrom(R6,R6Class)
 importFrom(future,
   FutureBackend,
   FutureError,

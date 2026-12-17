@@ -1,8 +1,8 @@
 ---
-title: "Remote persistent R sessions (design draft)"
+title: "Remote persistent R sessions"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Remote persistent R sessions (design draft)}
+  %\VignetteIndexEntry{Remote persistent R sessions}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -15,9 +15,8 @@ knitr::opts_chunk$set(
 )
 ```
 
-> **Design draft.** The `dbricks_session()` API shown on this page is a
-> proposal and is not implemented yet. The code is not executed when the
-> vignette is built.
+The code chunks on this page are not executed when the vignette is built
+because they connect to a Databricks workspace.
 
 ## Motivation
 
@@ -39,7 +38,7 @@ cluster:
 This builds on the same Databricks execution context and Unity Catalog Volume
 mechanisms used by the `future.dbricks` backend.
 
-## Proposed interface
+## Creating a session
 
 Create a session against an existing interactive cluster. The versioned package
 library is added to `.libPaths()` in the remote context, and a stopped cluster is
@@ -120,6 +119,16 @@ sess$run(
 )
 ```
 
+Each session call waits up to `getOption("future.dbricks.session.timeout", 1800)`
+seconds (1800 by default). Pass `timeout = Inf` or `timeout = NULL` to disable
+the timeout for a long-running call, or set the option to `NULL`/`Inf` to
+disable it globally:
+
+```{r timeout}
+# Wait indefinitely for a long-running computation
+sess$run(FindClusters(sc, resolution = 0.8, verbose = FALSE), timeout = Inf)
+```
+
 ### Retrieving objects
 
 `sess$get(name)` is shorthand for evaluating `name` remotely and reading the
@@ -144,9 +153,10 @@ p <- sess$run(DimPlot(sc, reduction = "umap", label = TRUE))
 p
 ```
 
-Alternatively, render the plot on the cluster and download an image file. This
-keeps the local machine free of the Seurat/plotting dependencies and avoids
-serialization differences:
+Alternatively, render the plot on the cluster and download an image file to a
+local destination path. PNG, PDF, and SVG are supported (the format is chosen
+from the file extension). This keeps the local machine free of the
+Seurat/plotting dependencies and avoids serialization differences:
 
 ```{r plot-file}
 plot_path <- sess$plot(
@@ -157,7 +167,7 @@ plot_path <- sess$plot(
   dpi = 150
 )
 plot_path
-#> [1] "/tmp/Rtmp.../umap.png"
+#> [1] "/path/to/project/umap.png"
 ```
 
 ### Persistence and lifecycle
@@ -199,7 +209,7 @@ sess$close()
   creates another R execution context.
 - **Persistence.** Databricks can stop idle clusters, and cluster restarts
   destroy execution contexts. Objects that must survive this should be saved
-  to the Volume (explicitly, or later with an optional auto-save policy).
+  to the Volume explicitly with `sess$save()`; objects are not auto-saved.
 - **Serialization.** Returning R objects via RDS works best when local and
   cluster R packages are compatible. Remote-rendered plot files or plain data
   frames are more portable.

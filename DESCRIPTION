@@ -12,7 +12,7 @@ BugReports: https://github.com/zeehio/future.dbricks/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.1.0)
-Imports: brickster, future (>= 1.83.0), utils
+Imports: brickster, future (>= 1.83.0), R6, utils
 Suggests: 
     furrr,
     future.apply,

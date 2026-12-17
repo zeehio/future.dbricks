@@ -9,4 +9,5 @@
 #' @importFrom future FutureBackend FutureError UnexpectedFutureResultError
 #'   launchFuture resolved result run cancel stopWorkers nbrOfWorkers
 #'   nbrOfFreeWorkers interruptFuture
+#' @importFrom R6 R6Class
 "_PACKAGE"

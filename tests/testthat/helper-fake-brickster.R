@@ -11,6 +11,7 @@ new_fake_brickster <- function(
   state$vol_root <- gsub("\\\\", "/", tempfile("fake-volume-"))
   dir.create(state$vol_root, recursive = TRUE)
   state$contexts <- character()
+  state$context_envs <- list()
   state$contexts_created <- 0L
   state$contexts_destroyed <- 0L
   state$commands <- list()
@@ -144,6 +145,7 @@ fake_brickster_mocks <- function(state) {
       state$contexts_created <- state$contexts_created + 1L
       id <- paste0("ctx-", state$contexts_created)
       state$contexts <- c(state$contexts, id)
+      state$context_envs[[id]] <- new.env(parent = globalenv())
       list(id = id)
     },
     db_context_destroy = function(cluster_id, context_id, ...) {
@@ -151,6 +153,7 @@ fake_brickster_mocks <- function(state) {
         stop("Unknown execution context: ", context_id)
       }
       state$contexts <- setdiff(state$contexts, context_id)
+      state$context_envs[[context_id]] <- NULL
       state$contexts_destroyed <- state$contexts_destroyed + 1L
       list()
     },
@@ -222,8 +225,12 @@ fake_brickster_mocks <- function(state) {
           }
           result <- tryCatch(
             {
+              ctx_env <- state$context_envs[[context_id]]
+              if (is.null(ctx_env)) {
+                ctx_env <- new.env(parent = globalenv())
+              }
               output <- utils::capture.output(
-                eval(parse(text = local_cmd), envir = new.env(parent = globalenv()))
+                eval(parse(text = local_cmd), envir = ctx_env)
               )
               list(
                 status = "Finished",
@@ -368,7 +375,8 @@ local_fake_brickster <- function(
     future.wait.interval = 0.01,
     future.wait.timeout = wait_timeout,
     future.dbricks.start.poll.interval = 0.01,
-    future.dbricks.start.timeout = 5
+    future.dbricks.start.timeout = 5,
+    future.dbricks.session.poll.interval = 0.01
   )
   withr::defer(options(old_options), envir = env)
   state

@@ -167,6 +167,38 @@ default and can be configured with
 `options(future.dbricks.package_version_policy = "warning")` (`"error"` or
 `"ignore"` are also accepted).
 
+## Persistent remote R sessions
+
+For large objects such as a Seurat dataset on a high-memory cluster driver, use
+`dbricks_session()` to keep a persistent R execution context on the cluster and
+retrieve only small results or plots:
+
+```r
+sess <- dbricks_session(
+  cluster_id = "0123-456789-abcdef",
+  volume_dir = "/Volumes/main/default/futures",
+  lib_dir = "/Volumes/main/default/futures/r-libs"
+)
+
+sess$run({
+  library(Seurat)
+  sc <- readRDS("/Volumes/main/default/futures/pbmc3k.rds")
+  sc <- NormalizeData(sc, verbose = FALSE)
+  invisible(NULL)
+})
+
+sess$run(dim(sc))
+plot_path <- sess$plot(DimPlot(sc), file = "umap.png")
+sess$save("sc", "/Volumes/main/default/futures/pbmc3k_processed.rds")
+sess$close()
+```
+
+The session supports `run()`, `get()`, `put()`, `plot()` (PNG, PDF, or SVG
+downloaded to a local file), `save()`/`load()` to the volume, and `close()`.
+Calls time out after 1800 seconds by default; use `timeout = Inf` or `NULL` (or
+set `future.dbricks.session.timeout`) to disable the timeout. See the
+"Remote persistent R sessions" vignette for a complete Seurat workflow.
+
 ## Parallel maps with furrr / future.apply
 
 ```r
@@ -234,6 +266,8 @@ configurable:
 - `future.dbricks.auto_start` (default `TRUE`), `future.dbricks.start.timeout`
   (default `1800` seconds), and `future.dbricks.start.poll.interval` (default
   `5` seconds) control automatic starting of a stopped cluster.
+- `future.dbricks.session.timeout` (default `1800` seconds; `Inf` or `NULL`
+  disables it) controls the maximum wait for a `dbricks_session()` call.
 
 Invalid values fall back to the defaults with a warning. `cancel(f)` releases
 the worker and context for both `interrupt = TRUE` and `interrupt = FALSE`.

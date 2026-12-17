@@ -15,6 +15,11 @@ reference:
     contents:
       - dbricks_check_env
       - dbricks_install_packages
+      - dbricks_install_system_libs
+  - title: Persistent R sessions
+    desc: Keep large R objects on the cluster and retrieve small results or plots.
+    contents:
+      - dbricks_session
 
 articles:
   - title: Articles
