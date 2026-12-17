@@ -1,6 +1,6 @@
 Package: future.dbricks
 Title: A Future API Backend for Databricks Clusters
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: person("Sergio", "Oller", email = "sergioller@gmail.com", role = c("aut", "cre"))
 Description: Implements the Future API (see the 'future' package) on top of the
     Databricks Command Execution API, using 'brickster'. Each future is evaluated

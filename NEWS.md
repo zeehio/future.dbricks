@@ -1,4 +1,4 @@
-# future.dbricks 0.0.0.9000
+# future.dbricks 0.1.0
 
 * Initial development version.
 * Implements the Future API backend using Databricks execution contexts on the cluster driver, with payloads and results exchanged through a Unity Catalog Volume.
