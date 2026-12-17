@@ -5,6 +5,8 @@ Databricks, Inc.*
 
 [![R-CMD-check](https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml)
 
+Documentation: <https://zeehio.github.io/future.dbricks/index.html>
+
 [future.dbricks](https://github.com/zeehio/future.dbricks) implements
 the [Future API](https://future.futureverse.org/) on top of the
 Databricks Command Execution API, using

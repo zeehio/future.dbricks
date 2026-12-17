@@ -11,6 +11,8 @@ Useful links:
 
 - <https://github.com/zeehio/future.dbricks>
 
+- <https://zeehio.github.io/future.dbricks/index.html>
+
 - Report bugs at <https://github.com/zeehio/future.dbricks/issues>
 
 ## Author

@@ -51,6 +51,7 @@
 </h1></div>
 <p><em>Unofficial community project; not affiliated with or endorsed by Databricks, Inc.</em></p>
 <p><a href="https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/zeehio/future.dbricks/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R-CMD-check"></a></p>
+<p>Documentation: <a href="https://zeehio.github.io/future.dbricks/index.html" class="uri">https://zeehio.github.io/future.dbricks/index.html</a></p>
 <p><a href="https://github.com/zeehio/future.dbricks" class="external-link">future.dbricks</a> implements the <a href="https://future.futureverse.org/" class="external-link">Future API</a> on top of the Databricks Command Execution API, using <a href="https://databrickslabs.github.io/brickster/" class="external-link"><code>{brickster}</code></a>.</p>
 <p>Each future is evaluated in an R execution context of an existing interactive Databricks cluster. The future payload and result are exchanged as RDS files through a directory in a Unity Catalog Volume. Execution contexts are R processes on the cluster <strong>driver</strong>: the <code>workers</code> argument controls driver-side parallelism and does not use the worker nodes of the cluster. Spark is not involved.</p>
 <div class="section level2">
