@@ -186,6 +186,17 @@ are resolved automatically and unavailable packages are reported. For
 persistence across cluster restarts, add the same `apt-get` commands to a
 cluster init script or custom container image.
 
+```{r install-system-libs}
+# Install the common apt build tools and development libraries
+dbricks_install_system_libs(cluster_id = "0123-456789-abcdef")
+
+# Or install specific apt packages
+dbricks_install_system_libs(
+  cluster_id = "0123-456789-abcdef",
+  packages = c("pandoc", "libtiff5-dev")
+)
+```
+
 Check the environment and package availability with `dbricks_check_env()`. The
 automatic checks use the same rules: missing packages fail with an install hint,
 package version differences produce a warning (see
