@@ -1,6 +1,6 @@
 # Changelog
 
-## future.dbricks 0.0.0.9000
+## future.dbricks 0.1.0
 
 - Initial development version.
 - Implements the Future API backend using Databricks execution contexts
