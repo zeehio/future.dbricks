@@ -2578,7 +2578,7 @@ html.covr-dark .covr-report.covr-colors-51bd73cd{
 <tr class="covered"><td class="num">286</td><td class="coverage">2<em>x</em></td><td class="covr-source"><pre class="language-r">    if (identical(cond$type, "warning")) {</pre></td></tr>
 <tr class="covered"><td class="num">287</td><td class="coverage">1<em>x</em></td><td class="covr-source"><pre class="language-r">      warning(cond$message, call. = FALSE)</pre></td></tr>
 <tr class="covered"><td class="num">288</td><td class="coverage">1<em>x</em></td><td class="covr-source"><pre class="language-r">    } else if (identical(cond$type, "message")) {</pre></td></tr>
-<tr class="covered"><td class="num">289</td><td class="coverage">1<em>x</em></td><td class="covr-source"><pre class="language-r">      message(cond$message)</pre></td></tr>
+<tr class="covered"><td class="num">289</td><td class="coverage">1<em>x</em></td><td class="covr-source"><pre class="language-r">      message(sub("\n+$", "", cond$message))</pre></td></tr>
 <tr class="never"><td class="num">290</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">    }</pre></td></tr>
 <tr class="never"><td class="num">291</td><td class="coverage"></td><td class="covr-source"><pre class="language-r">  }</pre></td></tr>
 <tr class="covered"><td class="num">292</td><td class="coverage">2<em>x</em></td><td class="covr-source"><pre class="language-r">  invisible(NULL)</pre></td></tr>
