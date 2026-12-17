@@ -59,30 +59,29 @@
 <div class="section level2">
 <h2 id="introduction">Introduction<a class="anchor" aria-label="anchor" href="#introduction"></a>
 </h2>
-<p>Each future is evaluated in an R execution context of an existing interactive Databricks cluster. The future payload and result are exchanged as RDS files through a directory in a Unity Catalog Volume. Execution contexts are R processes on the cluster <strong>driver</strong>: the <code>workers</code> argument controls driver-side parallelism and does not use the worker nodes of the cluster. Spark is not involved.</p>
+<p>Each future is evaluated in an R execution context of an existing interactive Databricks cluster. The future payload and result are exchanged as RDS files through a directory in a Unity Catalog Volume. Execution contexts are R processes on the cluster <strong>driver</strong>: the <code>workers</code> argument controls driver-side parallelism and does not use the Spark worker nodes of the cluster. Spark is not involved to have full flexibility on the R code being executed.</p>
 </div>
 <div class="section level2">
 <h2 id="requirements">Requirements<a class="anchor" aria-label="anchor" href="#requirements"></a>
 </h2>
 <ul>
 <li>An existing, running, interactive (all-purpose) Databricks cluster with R available. A Databricks Runtime LTS is recommended. <code>cluster_id</code> accepts either the cluster ID or its exact cluster name; if a name matches several clusters, an error lists the matching IDs.</li>
-<li>Access to a writable directory in a Unity Catalog Volume from the cluster (through the <code>/Volumes</code> FUSE mount), and from the local R session.</li>
+<li>Access to a writable directory in a Unity Catalog Volume from the Databricks cluster (through <code>/Volumes</code>), and from the local R session (through the Databricks API, via brickster).</li>
 <li>Local and cluster R versions should match in <code>major.minor</code>. The package checks this before running futures and warns (or stops, depending on <code>r_version_policy</code>) when they differ.</li>
 <li>The <code>future</code> package (&gt;= 1.83.0) must be available on the cluster with the same version as locally. Use <code><a href="reference/dbricks_install_packages.html">dbricks_install_packages()</a></code> to install it into the volume library, or install it as a cluster library.</li>
-<li>Databricks credentials available to <a href="https://github.com/databrickslabs/brickster" class="external-link">brickster</a> (for example, <code>DATABRICKS_HOST</code> and <code>DATABRICKS_TOKEN</code>).</li>
+<li>Databricks credentials available to <a href="https://github.com/databrickslabs/brickster" class="external-link">brickster</a> (for example, <code>DATABRICKS_HOST</code> and <code>DATABRICKS_TOKEN</code>, or through Posit Workbench Databricks integration).</li>
 </ul>
 </div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># The repository is currently private; use remotes or devtools with a</span></span>
-<span><span class="co"># configured GitHub token.</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"zeehio/future.dbricks"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"zeehio/future.dbricks"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
 </h2>
+<p>Execute a simple addition on a remote cluster:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://future.futureverse.org" class="external-link">future</a></span><span class="op">)</span></span>
 <span></span>
@@ -107,7 +106,7 @@
 <p><code>volume_dir</code> must already exist and be writable. The backend checks that the cluster is <code>RUNNING</code> and that <code>volume_dir</code> is writable on first use, and checks local/cluster R (major.minor), <code>future</code>, and the packages required by each future. <code>lib_dir</code> defaults to <code>file.path(volume_dir, "r-libs")</code>; set it to <code>NULL</code> to use only cluster libraries.</p>
 </div>
 <div class="section level2">
-<h2 id="package-library-on-the-volume">Package library on the volume<a class="anchor" aria-label="anchor" href="#package-library-on-the-volume"></a>
+<h2 id="package-library-on-the-uc-volume">Package library on the UC volume<a class="anchor" aria-label="anchor" href="#package-library-on-the-uc-volume"></a>
 </h2>
 <p>Packages needed by futures can be installed in a versioned directory on a Unity Catalog Volume. The suffix combines the Databricks Runtime version and the cluster R version, for example <code>r-libs-DBR17.3-R4.6</code> or <code>r-libs-DBR18.x-R4.5</code>. This prevents mixing packages compiled for incompatible environments. If a path already ends in a suffix, it is used as is when it matches the cluster; a mismatching suffix is an error. The same resolver is used by <code><a href="reference/dbricks_cluster.html">dbricks_cluster()</a></code>, <code><a href="reference/dbricks_check_env.html">dbricks_check_env()</a></code>, and <code><a href="reference/dbricks_install_packages.html">dbricks_install_packages()</a></code>.</p>
 <p>Packages are compiled in a temporary directory on the cluster driver (the Unity Catalog Volume FUSE mount does not support the append operations used during compilation), backed up if replacing an existing version, copied into the versioned library, validated by loading them from the volume, and recorded in <code>.future-databricks-manifest.rds</code>. If a requested package is already present in the volume library it does not need to be re-downloaded.</p>
@@ -149,9 +148,10 @@
 <span><span class="op">)</span></span></code></pre></div>
 <p><code><a href="reference/dbricks_check_env.html">dbricks_check_env()</a></code> reports the local and cluster versions of R and <code>future</code>, the resolved library path, and the availability of requested packages. The same version checks run automatically before the first future is launched. <code>r_version_policy</code> and <code>future_version_policy</code> control whether mismatches warn, error, or are ignored; package version differences during launch warn by default and can be configured with <code>options(future.dbricks.package_version_policy = "warning")</code> (<code>"error"</code> or <code>"ignore"</code> are also accepted).</p>
 </div>
-<div class="section level3">
-<h3 id="parallel-maps-with-furrr--futureapply">Parallel maps with furrr / future.apply<a class="anchor" aria-label="anchor" href="#parallel-maps-with-furrr--futureapply"></a>
-</h3>
+</div>
+<div class="section level2">
+<h2 id="parallel-maps-with-furrr--futureapply">Parallel maps with furrr / future.apply<a class="anchor" aria-label="anchor" href="#parallel-maps-with-furrr--futureapply"></a>
+</h2>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/futureverse/furrr" class="external-link">furrr</a></span><span class="op">)</span></span>
 <span></span>
@@ -163,14 +163,17 @@
 <span>  workers <span class="op">=</span> <span class="fl">4</span></span>
 <span><span class="op">)</span></span>
 <span></span>
+<span><span class="co"># parallelize 1+1, 2+1, 3+1, 4+1:</span></span>
 <span><span class="fu"><a href="https://furrr.futureverse.org/reference/future_map.html" class="external-link">future_map</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">4</span>, \<span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="va">x</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span><span class="va">sequential</span><span class="op">)</span></span></code></pre></div>
 <p><code>future.apply</code>, <code>progressr</code>, and other Future API consumers work the same way.</p>
 </div>
-</div>
 <div class="section level2">
-<h2 id="progress-updates-and-immediate-conditions">Progress updates and immediate conditions<a class="anchor" aria-label="anchor" href="#progress-updates-and-immediate-conditions"></a>
+<h2 id="advanced">Advanced<a class="anchor" aria-label="anchor" href="#advanced"></a>
 </h2>
+<div class="section level3">
+<h3 id="progress-updates-and-immediate-conditions">Progress updates and immediate conditions<a class="anchor" aria-label="anchor" href="#progress-updates-and-immediate-conditions"></a>
+</h3>
 <p>Conditions that inherit from <code>"immediateCondition"</code> (for example progress messages from <code>progressr</code>) are relayed while the future is still running, before <code><a href="https://future.futureverse.org/reference/value.html" class="external-link">value()</a></code> returns. The worker writes them through a shared inbox directory <code>.future-dbricks-conditions-*</code> inside <code>volume_dir</code>; the client collects, signals, and removes them during polling. This is enabled by default; set <code>immediate_conditions = FALSE</code> to disable it and avoid the extra volume listing calls. The inbox is removed by <code>plan(sequential)</code>/<code><a href="reference/dbricks_close.html">dbricks_close()</a></code>, and pending files for a future are removed when it is cancelled or times out.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://progressr.futureverse.org" class="external-link">progressr</a></span><span class="op">)</span></span>
@@ -184,9 +187,9 @@
 <span>  <span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level2">
-<h2 id="polling-timeouts-cancellation-and-retries">Polling, timeouts, cancellation, and retries<a class="anchor" aria-label="anchor" href="#polling-timeouts-cancellation-and-retries"></a>
-</h2>
+<div class="section level3">
+<h3 id="polling-timeouts-cancellation-and-retries">Polling, timeouts, cancellation, and retries<a class="anchor" aria-label="anchor" href="#polling-timeouts-cancellation-and-retries"></a>
+</h3>
 <p>Command status polling starts at 0.25 seconds and backs off by a factor of 1.5 up to 5 seconds. Repeated <code><a href="https://future.futureverse.org/reference/resolved.html" class="external-link">resolved()</a></code> calls within 0.25 seconds reuse the cached non-terminal status instead of hitting the API again. These are configurable:</p>
 <ul>
 <li>
@@ -200,19 +203,20 @@
 </ul>
 <p>Invalid values fall back to the defaults with a warning. <code>cancel(f)</code> releases the worker and context for both <code>interrupt = TRUE</code> and <code>interrupt = FALSE</code>. Dead execution contexts are detected when reused and replaced. <code>future</code> timeout, cancellation, and <code><a href="reference/dbricks_close.html">dbricks_close()</a></code> all release the associated contexts and clean up temporary volume files.</p>
 </div>
-<div class="section level2">
-<h2 id="lifecycle-and-cleanup">Lifecycle and cleanup<a class="anchor" aria-label="anchor" href="#lifecycle-and-cleanup"></a>
-</h2>
+<div class="section level3">
+<h3 id="lifecycle-and-cleanup">Lifecycle and cleanup<a class="anchor" aria-label="anchor" href="#lifecycle-and-cleanup"></a>
+</h3>
 <p>Execution contexts are pooled and reused between futures. Destroy them with <code>plan(sequential)</code> or explicitly:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">backend</span> <span class="op">&lt;-</span> <span class="fu">future</span><span class="fu">::</span><span class="fu"><a href="https://future.futureverse.org/reference/plan.html" class="external-link">plan</a></span><span class="op">(</span><span class="st">"backend"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/dbricks_close.html">dbricks_close</a></span><span class="op">(</span><span class="va">backend</span><span class="op">)</span></span></code></pre></div>
 <p>The backend also registers a finalizer to destroy its contexts on exit.</p>
 </div>
-<div class="section level2">
-<h2 id="compliance-and-tests">Compliance and tests<a class="anchor" aria-label="anchor" href="#compliance-and-tests"></a>
-</h2>
+<div class="section level3">
+<h3 id="compliance-and-tests">Compliance and tests<a class="anchor" aria-label="anchor" href="#compliance-and-tests"></a>
+</h3>
 <p>The test suite includes simulated Databricks tests, ecosystem tests for <code>future.apply</code>, <code>furrr</code>, <code>progressr</code>, <code>seed = TRUE</code>, and a conformance subset of <code>future.tests</code>. A real integration test runs only when <code>DATABRICKS_HOST</code>, <code>DATABRICKS_TOKEN</code>, <code>DBX_CLUSTER_ID</code>, and <code>DBX_VOLUME_DIR</code> are set, and is skipped otherwise.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="status">Status<a class="anchor" aria-label="anchor" href="#status"></a>
