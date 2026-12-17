@@ -31,11 +31,33 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgdown, local::.
+          extra-packages: any::pkgdown, any::covr, local::.
           needs: website
 
       - name: Build site
         run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
+        shell: Rscript {0}
+
+      - name: Build coverage report
+        run: |
+          cov <- covr::package_coverage(quiet = FALSE)
+          dir.create("docs/coverage", recursive = TRUE, showWarnings = FALSE)
+          covr::report(cov, file = "docs/coverage/index.html", browse = FALSE)
+          pct <- covr::percent_coverage(cov)
+          writeLines(sprintf("%.2f%%", pct), "docs/coverage/coverage.txt")
+          badge <- sprintf(
+            paste0(
+              '<svg xmlns="http://www.w3.org/2000/svg" width="116" height="20">',
+              '<rect width="116" height="20" rx="3" fill="#555"/>',
+              '<rect x="68" width="48" height="20" rx="3" fill="#4c1"/>',
+              '<g fill="#fff" text-anchor="middle" ',
+              'font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11">',
+              '<text x="34" y="14">coverage</text>',
+              '<text x="92" y="14">%s</text></g></svg>'
+            ),
+            sprintf("%.0f%%", pct)
+          )
+          writeLines(badge, "docs/coverage/badge.svg")
         shell: Rscript {0}
 
       - name: Deploy to GitHub pages 🚀
