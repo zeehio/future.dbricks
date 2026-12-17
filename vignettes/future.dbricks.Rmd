@@ -179,7 +179,12 @@ dbricks_install_packages(
 ```
 
 Bioconductor packages with compiled code may require system libraries on the
-cluster nodes.
+cluster nodes. `dbricks_install_common_r_system_libs()` installs a broad set of
+apt build tools and development libraries on the running cluster driver; pass
+`packages = c(...)` to install other apt packages. Common Ubuntu name variants
+are resolved automatically and unavailable packages are reported. For
+persistence across cluster restarts, add the same `apt-get` commands to a
+cluster init script or custom container image.
 
 Check the environment and package availability with `dbricks_check_env()`. The
 automatic checks use the same rules: missing packages fail with an install hint,

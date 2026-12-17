@@ -126,7 +126,13 @@ dbricks_install_packages(
 ```
 
 Bioconductor packages with compiled code may require system libraries on the
-cluster nodes; install those through cluster configuration or init scripts.
+cluster nodes. Use `dbricks_install_common_r_system_libs()` to install a broad
+set of apt build tools and development libraries on a running cluster driver
+(pass `packages` to install your own apt packages). It resolves common Ubuntu
+package-name aliases (for example `libtiff5-dev` to `libtiff-dev`) and reports
+unavailable packages instead of failing the whole install. For persistence
+across cluster restarts, put the `apt-get` commands in a cluster init script or
+custom container image.
 
 ### Checking the environment
 
