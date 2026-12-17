@@ -7,7 +7,7 @@ Description: Implements the Future API (see the 'future' package) on top of the
     in an R execution context of an interactive Databricks cluster. The future
     and its result are exchanged through a Unity Catalog Volume.
 License: MIT + file LICENSE
-URL: https://github.com/zeehio/future.dbricks
+URL: https://github.com/zeehio/future.dbricks, https://zeehio.github.io/future.dbricks/index.html
 BugReports: https://github.com/zeehio/future.dbricks/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)

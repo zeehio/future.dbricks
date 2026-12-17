@@ -15,6 +15,7 @@ its result are exchanged through a Unity Catalog Volume.
 Useful links:
 \itemize{
   \item \url{https://github.com/zeehio/future.dbricks}
+  \item \url{https://zeehio.github.io/future.dbricks/index.html}
   \item Report bugs at \url{https://github.com/zeehio/future.dbricks/issues}
 }
 
