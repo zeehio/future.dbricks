@@ -58,7 +58,7 @@
 <h2 id="requirements">Requirements<a class="anchor" aria-label="anchor" href="#requirements"></a>
 </h2>
 <ul>
-<li>An existing, running, interactive (all-purpose) Databricks cluster with R available. A Databricks Runtime LTS is recommended.</li>
+<li>An existing, running, interactive (all-purpose) Databricks cluster with R available. A Databricks Runtime LTS is recommended. <code>cluster_id</code> accepts either the cluster ID or its exact cluster name; if a name matches several clusters, an error lists the matching IDs.</li>
 <li>Access to a writable directory in a Unity Catalog Volume from the cluster (through the <code>/Volumes</code> FUSE mount), and from the local R session.</li>
 <li>Local and cluster R versions should match in <code>major.minor</code>. The package checks this before running futures and warns (or stops, depending on <code>r_version_policy</code>) when they differ.</li>
 <li>The <code>future</code> package (&gt;= 1.83.0) must be available on the cluster with the same version as locally. Use <code><a href="reference/dbricks_install_packages.html">dbricks_install_packages()</a></code> to install it into the volume library, or install it as a cluster library.</li>

@@ -44,4 +44,6 @@
 - Documentation includes two vignettes (getting started and Shiny), a
   pkgdown site configuration and workflow, and an R-CMD-check GitHub
   Actions workflow.
+- `cluster_id` accepts either a Databricks cluster ID or its exact
+  cluster name; ambiguous names fail with a list of matching IDs.
 - Package license is MIT.

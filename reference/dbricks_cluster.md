@@ -44,7 +44,9 @@ DbricksFutureBackend(
 
 - cluster_id:
 
-  Character scalar. The ID of an interactive Databricks cluster.
+  Character scalar. The ID or exact name of an interactive Databricks
+  cluster. If a name matches several clusters, an error lists the
+  matching IDs.
 
 - volume_dir:
 

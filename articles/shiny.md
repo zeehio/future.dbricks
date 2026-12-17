@@ -19,7 +19,7 @@ or a secret store, never from the UI:
 library(future)
 library(future.dbricks)
 
-cluster_id <- Sys.getenv("DBX_CLUSTER_ID")
+cluster_id <- Sys.getenv("DBX_CLUSTER_ID") # cluster ID or exact cluster name
 volume_dir <- Sys.getenv("DBX_VOLUME_DIR") # e.g. /Volumes/main/default/futures
 lib_dir <- file.path(volume_dir, "r-libs")
 

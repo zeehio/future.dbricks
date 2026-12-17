@@ -23,6 +23,8 @@ worker nodes of the cluster. Spark is not involved.
 
 - An existing, running, interactive (all-purpose) Databricks cluster
   with R available. A Databricks Runtime LTS is recommended.
+  `cluster_id` accepts either the cluster ID or its exact cluster name;
+  if a name matches several clusters, an error lists the matching IDs.
 - Access to a writable directory in a Unity Catalog Volume from the
   cluster (through the `/Volumes` FUSE mount), and from the local R
   session.

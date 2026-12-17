@@ -32,6 +32,8 @@ accepts `"warning"`, `"error"` or `"ignore"`.
 
 Use `dbricks_cluster` with
 [`future::plan()`](https://future.futureverse.org/reference/plan.html).
+`cluster_id` accepts either the cluster ID or its exact cluster name (if
+a name matches several clusters, an error lists the matching IDs).
 `workers` is the maximum number of concurrent R contexts on the cluster
 driver:
 

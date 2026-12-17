@@ -49,6 +49,8 @@
 <li>Standard Future backend fields (<code>timeout</code>, <code>delta</code>, <code>alpha</code>, <code>wait.timeout</code>, <code>wait.interval</code>, <code>wait.alpha</code>) are exposed alongside <code>future.wait.*</code>.</li>
 <li>Tests cover the conformance subset of <code>future.tests</code>, <code>future.apply</code>, <code>furrr</code>, <code>progressr</code>, <code>seed = TRUE</code>, simulated Databricks behavior, and an opt-in real integration test skipped without Databricks credentials.</li>
 <li>Documentation includes two vignettes (getting started and Shiny), a pkgdown site configuration and workflow, and an R-CMD-check GitHub Actions workflow.</li>
+<li>
+<code>cluster_id</code> accepts either a Databricks cluster ID or its exact cluster name; ambiguous names fail with a list of matching IDs.</li>
 <li>Package license is MIT.</li>
 </ul></div>
   </main></div>
