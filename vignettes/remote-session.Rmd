@@ -80,9 +80,12 @@ sess$run({
 })
 ```
 
-Only the value of the expression is transferred back by default. Values are
-serialized with `saveRDS()` in the Unity Catalog Volume and read locally, so
-they must be compatible with the local R and package versions.
+Only the value of the expression is transferred back by default; in this case,
+the last value is `NULL`. Avoid ending the expression with the Seurat object (or
+with a function that returns your large Seurat object), because that would
+transfer the large object back to your local session, where you do not want it.
+Values are serialized with `saveRDS()` in the Unity Catalog Volume and read
+locally, so they must be compatible with the local R and package versions.
 
 ```{r small-results}
 sess$run(dim(sc))
@@ -96,7 +99,7 @@ sess$run(Embeddings(sc, "pca")[1:3, 1:4])
 sess$run({
   sc <- FindClusters(sc, resolution = 0.5, verbose = FALSE)
   sc <- RunUMAP(sc, dims = 1:10, verbose = FALSE)
-  sc <- FindAllMarkers(sc, only.pos = TRUE, verbose = FALSE)
+  markers <- FindAllMarkers(sc, only.pos = TRUE, verbose = FALSE)
   invisible(NULL)
 })
 
