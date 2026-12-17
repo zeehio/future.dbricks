@@ -81,9 +81,13 @@ Use \code{dbricks_cluster} only with \code{\link[future:plan]{future::plan()}}, 
 \code{plan(dbricks_cluster, cluster_id = "...", volume_dir = "/Volumes/c/s/v/futures", workers = 4)}.
 Do not call \code{dbricks_cluster()} directly.
 
-The cluster must already be running and must have R available, access to
-the Unity Catalog Volume through the \verb{/Volumes} FUSE mount, and the
-\code{future} package (and any package required by the futures) installed.
+The cluster must be an existing interactive cluster with R available, access
+to the Unity Catalog Volume through the \verb{/Volumes} FUSE mount, and the
+\code{future} package (and any package required by the futures) installed. If the
+cluster is stopped (\code{TERMINATED}), it is started automatically and the
+backend waits until it is running (\code{future.dbricks.auto_start = FALSE}
+disables this; see \code{future.dbricks.start.timeout} and
+\code{future.dbricks.start.poll.interval}).
 Each execution context is an R process on the cluster driver, so \code{workers}
 controls driver-side parallelism and does not use the cluster worker nodes.
 

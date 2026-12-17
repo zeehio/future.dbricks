@@ -15,7 +15,8 @@ dbricks_check_env(
 \arguments{
 \item{cluster_id}{Character scalar. The ID or exact name of an interactive
 Databricks cluster. If a name matches several clusters, an error lists the
-matching IDs.}
+matching IDs. A stopped (\code{TERMINATED}) cluster is started automatically
+unless \code{options(future.dbricks.auto_start = FALSE)} is set.}
 
 \item{lib_dir}{Character scalar or \code{NULL}. Base path in a Unity Catalog
 Volume where R packages are installed, for example

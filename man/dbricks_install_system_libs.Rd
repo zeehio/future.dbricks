@@ -14,7 +14,8 @@ dbricks_install_system_libs(
 \arguments{
 \item{cluster_id}{Character scalar. The ID or exact name of an interactive
 Databricks cluster. If a name matches several clusters, an error lists the
-matching IDs.}
+matching IDs. A stopped (\code{TERMINATED}) cluster is started automatically
+unless \code{options(future.dbricks.auto_start = FALSE)} is set.}
 
 \item{packages}{Character vector of apt package names. Defaults to
 \code{common_r_system_libs()}. Package names must contain only letters, digits,
@@ -45,6 +46,9 @@ cluster restarts, add the installation to a cluster init script or use a
 custom container image. Unavailable package names are mapped to known
 alternatives (for example \code{libtiff5-dev} to \code{libtiff-dev}) and otherwise
 reported according to \code{on_missing} instead of aborting the whole install.
+
+If the cluster is stopped (\code{TERMINATED}), it is started
+automatically unless \code{options(future.dbricks.auto_start = FALSE)} is set.
 }
 \examples{
 \dontrun{

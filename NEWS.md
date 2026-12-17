@@ -13,5 +13,6 @@
 * Tests cover the conformance subset of `future.tests`, `future.apply`, `furrr`, `progressr`, `seed = TRUE`, simulated Databricks behavior, and an opt-in real integration test skipped without Databricks credentials.
 * Documentation includes two vignettes (getting started and Shiny), a pkgdown site configuration and workflow, and an R-CMD-check GitHub Actions workflow.
 * `dbricks_install_system_libs()` installs common apt build libraries on a running cluster driver (or user-supplied apt packages) with alias resolution for Ubuntu name variants and `on_missing` handling.
+* Stopped (`TERMINATED`) clusters are started automatically when used, waiting until they are running (`future.dbricks.auto_start = FALSE` disables this; `future.dbricks.start.timeout` and `future.dbricks.start.poll.interval` configure the wait).
 * `cluster_id` accepts either a Databricks cluster ID or its exact cluster name; ambiguous names fail with a list of matching IDs.
 * Package license is MIT.

@@ -169,18 +169,129 @@ resolve_cluster_id <- function(cluster_id) {
   )
 }
 
-cluster_runtime_label <- function(cluster_id) {
-  cluster <- retry_api(brickster::db_cluster_get, cluster_id)
-  state <- cluster$state
-  if (!is.null(state) && !identical(toupper(state), "RUNNING")) {
-    stop(
-      sprintf(
-        "Databricks cluster '%s' is not running (state: %s). Start it before using future.dbricks.",
-        cluster_id, state
-      ),
+resolve_auto_start_setting <- function() {
+  auto_start <- getOption("future.dbricks.auto_start", TRUE)
+  if (
+    !is.logical(auto_start) ||
+      length(auto_start) != 1L ||
+      is.na(auto_start)
+  ) {
+    warning(
+      "Invalid future.dbricks.auto_start; using default TRUE.",
       call. = FALSE
     )
+    return(TRUE)
   }
+  auto_start
+}
+
+resolve_positive_option <- function(name, fallback) {
+  value <- getOption(name, fallback)
+  if (
+    !is.numeric(value) ||
+      length(value) != 1L ||
+      is.na(value) ||
+      !is.finite(value) ||
+      value <= 0
+  ) {
+    warning(
+      sprintf("Invalid %s; using default %s.", name, fallback),
+      call. = FALSE
+    )
+    return(fallback)
+  }
+  as.numeric(value)
+}
+
+ensure_cluster_running <- function(cluster_id, auto_start = NULL) {
+  if (is.null(auto_start)) {
+    auto_start <- resolve_auto_start_setting()
+  }
+  if (
+    !is.logical(auto_start) ||
+      length(auto_start) != 1L ||
+      is.na(auto_start)
+  ) {
+    stop("`auto_start` must be TRUE or FALSE.", call. = FALSE)
+  }
+  timeout <- resolve_positive_option("future.dbricks.start.timeout", 1800)
+  poll_interval <- resolve_positive_option(
+    "future.dbricks.start.poll.interval", 5
+  )
+  deadline <- Sys.time() + timeout
+  started <- FALSE
+  waiting_announced <- FALSE
+  repeat {
+    cluster <- retry_api(brickster::db_cluster_get, cluster_id)
+    state <- toupper(or_else(cluster[["state"]], "UNKNOWN"))
+    if (identical(state, "RUNNING")) {
+      if (started) {
+        message(sprintf("Databricks cluster '%s' is running.", cluster_id))
+      }
+      return(invisible(cluster))
+    }
+    if (!isTRUE(auto_start)) {
+      stop(
+        sprintf(
+          paste0(
+            "Databricks cluster '%s' is not running (state: %s). ",
+            "Start it before using future.dbricks or set ",
+            "options(future.dbricks.auto_start = TRUE)."
+          ),
+          cluster_id, state
+        ),
+        call. = FALSE
+      )
+    }
+    if (identical(state, "TERMINATED")) {
+      if (!started) {
+        message(
+          sprintf(
+            "Databricks cluster '%s' is stopped (state: %s); starting it...",
+            cluster_id, state
+          )
+        )
+        retry_api(brickster::db_cluster_start, cluster_id)
+        started <- TRUE
+      }
+    } else if (
+      state %in% c(
+        "PENDING", "STARTING", "RESIZING", "RESTARTING", "TERMINATING"
+      )
+    ) {
+      if (!waiting_announced) {
+        message(
+          sprintf(
+            "Waiting for Databricks cluster '%s' to be running (state: %s)...",
+            cluster_id, state
+          )
+        )
+        waiting_announced <- TRUE
+      }
+    } else {
+      stop(
+        sprintf(
+          "Databricks cluster '%s' cannot be started (state: %s).",
+          cluster_id, state
+        ),
+        call. = FALSE
+      )
+    }
+    if (Sys.time() >= deadline) {
+      stop(
+        sprintf(
+          "Timed out after %.0f seconds waiting for Databricks cluster '%s' to start (state: %s).",
+          timeout, cluster_id, state
+        ),
+        call. = FALSE
+      )
+    }
+    Sys.sleep(poll_interval)
+  }
+}
+
+cluster_runtime_label <- function(cluster_id) {
+  cluster <- ensure_cluster_running(cluster_id)
   parse_dbr_version(cluster$spark_version)
 }
 
@@ -636,7 +747,8 @@ compare_env_versions <- function(
 #'
 #' @param cluster_id Character scalar. The ID or exact name of an interactive
 #'   Databricks cluster. If a name matches several clusters, an error lists the
-#'   matching IDs.
+#'   matching IDs. A stopped (`TERMINATED`) cluster is started automatically
+#'   unless `options(future.dbricks.auto_start = FALSE)` is set.
 #' @param lib_dir Character scalar or `NULL`. Base path in a Unity Catalog
 #'   Volume where R packages are installed, for example
 #'   `"/Volumes/main/default/r-libs"`. A version suffix such as

@@ -158,6 +158,8 @@ parse_system_libs_output <- function(output) {
 #' reported according to `on_missing` instead of aborting the whole install.
 #'
 #' @inheritParams dbricks_check_env
+#' @details If the cluster is stopped (`TERMINATED`), it is started
+#'   automatically unless `options(future.dbricks.auto_start = FALSE)` is set.
 #' @param packages Character vector of apt package names. Defaults to
 #'   `common_r_system_libs()`. Package names must contain only letters, digits,
 #'   `.`, `+`, and `-`.
@@ -216,6 +218,7 @@ dbricks_install_system_libs <- function(
   }
   on_missing <- match.arg(on_missing)
   cluster_id <- resolve_cluster_id(cluster_id)
+  ensure_cluster_running(cluster_id)
   message(
     sprintf(
       "Installing %d system package(s) on cluster %s (driver)",

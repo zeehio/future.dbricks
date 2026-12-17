@@ -23,10 +23,13 @@ is not involved to have full flexibility on the R code being executed.
 
 ## Requirements
 
-- An existing, running, interactive (all-purpose) Databricks cluster with R
-  available. A Databricks Runtime LTS is recommended. `cluster_id` accepts
-  either the cluster ID or its exact cluster name; if a name matches several
-  clusters, an error lists the matching IDs.
+- An existing, interactive (all-purpose) Databricks cluster with R available. A
+  Databricks Runtime LTS is recommended. `cluster_id` accepts either the
+  cluster ID or its exact cluster name; if a name matches several clusters, an
+  error lists the matching IDs. If the cluster is stopped (`TERMINATED`),
+  `future.dbricks` starts it automatically and waits until it is running;
+  disable this with `options(future.dbricks.auto_start = FALSE)`. Starting a
+  cluster may incur cloud costs.
 - Access to a writable directory in a Unity Catalog Volume from the Databricks cluster
   (through `/Volumes`), and from the local R session (through the Databricks API, via brickster).
 - Local and cluster R versions should match in `major.minor`. The package checks
@@ -71,8 +74,8 @@ value(f)
 plan(sequential)
 ```
 
-`volume_dir` must already exist and be writable. The backend checks that the
-cluster is `RUNNING` and that `volume_dir` is writable on first use, and checks
+`volume_dir` must already exist and be writable. On first use the backend starts
+the cluster if it is stopped, checks that `volume_dir` is writable, and checks
 local/cluster R (major.minor), `future`, and the packages required by each
 future. `lib_dir` defaults to `file.path(volume_dir, "r-libs")`; set it to
 `NULL` to use only cluster libraries.
@@ -228,6 +231,9 @@ configurable:
   `future.dbricks.retry.delay` (default `0.5`) control retries with exponential
   backoff for idempotent API calls. A future that may have started is never
   re-executed automatically.
+- `future.dbricks.auto_start` (default `TRUE`), `future.dbricks.start.timeout`
+  (default `1800` seconds), and `future.dbricks.start.poll.interval` (default
+  `5` seconds) control automatic starting of a stopped cluster.
 
 Invalid values fall back to the defaults with a warning. `cancel(f)` releases
 the worker and context for both `interrupt = TRUE` and `interrupt = FALSE`.

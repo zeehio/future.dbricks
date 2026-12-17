@@ -27,12 +27,19 @@ Databricks, Inc.
 
 ## Requirements
 
-You need an existing, running, interactive (all-purpose) Databricks cluster
+You need an existing, interactive (all-purpose) Databricks cluster
 with R available (a Databricks Runtime LTS is recommended), access to a
 writable directory in a Unity Catalog Volume, Databricks credentials configured
 for `{brickster}` (for example `DATABRICKS_HOST` and `DATABRICKS_TOKEN`), and
 the `future` package (>= 1.83.0) installed on the cluster with the same version
 as locally.
+
+If the cluster is stopped (`TERMINATED`), `future.dbricks` starts it
+automatically and waits until it is running. Set
+`options(future.dbricks.auto_start = FALSE)` to disable this (starting a cluster
+may incur cloud costs). The wait timeout and polling interval are controlled by
+`future.dbricks.start.timeout` (default 1800 seconds) and
+`future.dbricks.start.poll.interval` (default 5 seconds).
 
 The cluster R version should match your local R version in `major.minor`. By
 default the backend warns if they differ (`r_version_policy = "warning"`), while
@@ -68,7 +75,7 @@ f <- future({
 value(f)
 ```
 
-The first future checks that the cluster is running, that `volume_dir` is
+The first future starts the cluster if it is stopped, checks that `volume_dir` is
 writable, resolves the versioned package library, and verifies that the packages
 needed by the future are available. Contexts are pooled and reused between
 futures; dead contexts are replaced when detected. Check the environment at any
@@ -217,6 +224,9 @@ the cached non-terminal status (`future.dbricks.resolved.throttle`), and
 - `future.wait.timeout` (default 30 days) for the maximum wait in `result()`;
 - `future.dbricks.retries` and `future.dbricks.retry.delay` for transient API
   retries (idempotent calls only; a future is never automatically re-executed);
+- `future.dbricks.auto_start` (default `TRUE`), `future.dbricks.start.timeout`
+  (default `1800` seconds), and `future.dbricks.start.poll.interval` (default
+  `5` seconds) for starting a stopped cluster;
 - `future.dbricks.package_version_policy`.
 
 Invalid values fall back to safe defaults with a warning. On timeout, the remote

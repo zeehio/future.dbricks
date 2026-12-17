@@ -176,13 +176,28 @@ test_that("backend checks that volume_dir exists", {
   )
 })
 
-test_that("backend refuses to run when cluster is not running", {
+test_that("backend starts a stopped cluster automatically", {
   state <- fake_databricks_plan()
   state$cluster_state <- "TERMINATED"
+  state$cluster_start_polls <- 1L
+  expect_message(
+    result <- future::value(future(1 + 1)),
+    "starting it"
+  )
+  expect_equal(result, 2)
+  expect_equal(state$cluster_starts, 1L)
+  expect_equal(state$cluster_state, "RUNNING")
+})
+
+test_that("backend refuses to run when cluster is not running and auto_start is disabled", {
+  state <- fake_databricks_plan()
+  state$cluster_state <- "TERMINATED"
+  withr::local_options(future.dbricks.auto_start = FALSE)
   expect_error(
     future::value(future(1 + 1)),
     "not running"
   )
+  expect_equal(state$cluster_starts, 0L)
 })
 
 test_that("resolved() throttles repeated status queries", {

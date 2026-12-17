@@ -26,6 +26,8 @@ new_fake_brickster <- function(
   state$cluster_id <- "cluster-test"
   state$cluster_name <- "test-cluster"
   state$clusters <- NULL
+  state$cluster_starts <- 0L
+  state$cluster_start_polls <- 0L
   state$status_calls <- 0L
   state
 }
@@ -96,12 +98,35 @@ fake_brickster_mocks <- function(state) {
       ) {
         stop("Cluster not found: ", cluster_id)
       }
+      if (identical(state$cluster_state, "STARTING")) {
+        if (
+          is.infinite(state$cluster_start_polls) ||
+            state$cluster_start_polls > 0L
+        ) {
+          if (is.finite(state$cluster_start_polls)) {
+            state$cluster_start_polls <- state$cluster_start_polls - 1L
+          }
+        } else {
+          state$cluster_state <- "RUNNING"
+        }
+      }
       list(
         cluster_id = state$cluster_id,
         cluster_name = state$cluster_name,
         spark_version = state$spark_version,
         state = state$cluster_state
       )
+    },
+    db_cluster_start = function(cluster_id, ...) {
+      if (
+        !identical(cluster_id, state$cluster_id) &&
+          !identical(cluster_id, state$cluster_name)
+      ) {
+        stop("Cluster not found: ", cluster_id)
+      }
+      state$cluster_starts <- state$cluster_starts + 1L
+      state$cluster_state <- "STARTING"
+      list()
     },
     db_cluster_list = function(page_size = NULL, page_token = NULL, ...) {
       clusters <- state$clusters
@@ -341,7 +366,9 @@ local_fake_brickster <- function(
   )
   old_options <- options(
     future.wait.interval = 0.01,
-    future.wait.timeout = wait_timeout
+    future.wait.timeout = wait_timeout,
+    future.dbricks.start.poll.interval = 0.01,
+    future.dbricks.start.timeout = 5
   )
   withr::defer(options(old_options), envir = env)
   state

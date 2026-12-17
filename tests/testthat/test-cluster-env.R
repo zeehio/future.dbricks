@@ -1,3 +1,59 @@
+test_that("ensure_cluster_running starts stopped clusters and waits until running", {
+  state <- local_fake_brickster()
+  state$cluster_state <- "TERMINATED"
+  state$cluster_start_polls <- 2L
+  expect_message(
+    future.dbricks:::ensure_cluster_running("cluster-test"),
+    "starting it"
+  )
+  expect_equal(state$cluster_starts, 1L)
+  expect_equal(state$cluster_state, "RUNNING")
+})
+
+test_that("ensure_cluster_running can be disabled with future.dbricks.auto_start", {
+  state <- local_fake_brickster()
+  state$cluster_state <- "TERMINATED"
+  withr::local_options(future.dbricks.auto_start = FALSE)
+  expect_error(
+    future.dbricks:::ensure_cluster_running("cluster-test"),
+    "not running"
+  )
+  expect_equal(state$cluster_starts, 0L)
+})
+
+test_that("ensure_cluster_running does not start a running cluster", {
+  state <- local_fake_brickster()
+  future.dbricks:::ensure_cluster_running("cluster-test")
+  expect_equal(state$cluster_starts, 0L)
+})
+
+test_that("ensure_cluster_running errors on clusters that cannot be started", {
+  state <- local_fake_brickster()
+  state$cluster_state <- "ERROR"
+  expect_error(
+    future.dbricks:::ensure_cluster_running("cluster-test"),
+    "cannot be started"
+  )
+  expect_equal(state$cluster_starts, 0L)
+})
+
+test_that("ensure_cluster_running times out while the cluster is starting", {
+  state <- local_fake_brickster()
+  state$cluster_state <- "TERMINATED"
+  state$cluster_start_polls <- Inf
+  withr::local_options(
+    future.dbricks.start.timeout = 0.05,
+    future.dbricks.start.poll.interval = 0.01
+  )
+  expect_error(
+    suppressMessages(
+      future.dbricks:::ensure_cluster_running("cluster-test")
+    ),
+    "Timed out"
+  )
+  expect_equal(state$cluster_starts, 1L)
+})
+
 test_that("DBR labels and versioned library suffixes are parsed", {
   expect_equal(
     future.dbricks:::parse_dbr_version("17.3.x-scala2.12"),
