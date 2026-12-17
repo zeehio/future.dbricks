@@ -286,7 +286,7 @@ replay_session_conditions <- function(conditions) {
     if (identical(cond$type, "warning")) {
       warning(cond$message, call. = FALSE)
     } else if (identical(cond$type, "message")) {
-      message(cond$message)
+      message(sub("\n+$", "", cond$message))
     }
   }
   invisible(NULL)
